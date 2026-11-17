@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Тест менеджера СКИФ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=Unbounded:wght@500;700&display=swap">
+<style>
+/* Layout: одна колонка-анкета, карточки-ситуации; стальная палитра под металлопрокат */
+:root{
+  --bg:#f3f5f6; --panel:#ffffff; --fg:#17212a; --muted:#5b6872; --line:#d7dde1;
+  --accent:#2f6f8f; --accent-soft:#e2eef4; --warn:#b5651d; --warn-soft:#fbeee2; --ok:#2e7d4f; --ok-soft:#e3f2e8; --on-accent:#ffffff;
+  --f-display:"Unbounded","Golos Text",system-ui,sans-serif; --f-body:"Golos Text",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#11171c; --panel:#182128; --fg:#e7edf1; --muted:#9aa8b2; --line:#2c3943;
+  --accent:#6fb3d4; --accent-soft:#1d3442; --warn:#e3a066; --warn-soft:#3a2a1c; --ok:#7cc89a; --ok-soft:#1c3326; --on-accent:#0d1418; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#11171c; --panel:#182128; --fg:#e7edf1; --muted:#9aa8b2; --line:#2c3943;
+  --accent:#6fb3d4; --accent-soft:#1d3442; --warn:#e3a066; --warn-soft:#3a2a1c; --ok:#7cc89a; --ok-soft:#1c3326; --on-accent:#0d1418; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:15px/1.5 var(--f-body);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:24px 64px}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.wrap{max-width:760px;margin:0 auto;display:grid;gap:20px}
+h1{font:700 clamp(22px,4.5vw,30px)/1.15 var(--f-display);margin:0;text-wrap:balance;letter-spacing:-.01em}
+h2{font:500 17px/1.3 var(--f-display);margin:0 0 4px;text-wrap:balance}
+.eyebrow{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);font-weight:600}
+p{margin:0}
+.muted{color:var(--muted)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:20px;display:grid;gap:14px;min-width:0}
+.intro{display:grid;gap:10px}
+.facts{display:flex;flex-wrap:wrap;gap:8px}
+.chip{font-size:13px;padding:4px 10px;border-radius:999px;background:var(--accent-soft)}
+label.f{display:grid;gap:6px;font-weight:500}
+input[type=text],select,textarea{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;width:100%}
+textarea{min-height:72px;resize:vertical}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible,.opt input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:560px){.row2{grid-template-columns:1fr}}
+.q{display:grid;gap:10px;padding:14px 0;border-top:1px solid var(--line)}
+.q:first-of-type{border-top:0;padding-top:0}
+.q.missing .qt{color:var(--warn)}
+.qt{font-weight:500}
+.qt b{color:var(--muted);font-weight:500;font-variant-numeric:tabular-nums;margin-right:6px}
+.opts{display:grid;gap:6px}
+.opts.row{grid-template-columns:repeat(4,1fr)}
+@media (max-width:560px){.opts.row{grid-template-columns:1fr 1fr}}
+.opt{position:relative;display:block}
+.opt input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.opt span{display:flex;align-items:center;min-height:42px;padding:9px 12px;border:1px solid var(--line);border-radius:8px;font-size:14px;line-height:1.3;background:var(--bg);cursor:pointer}
+.opts.row .opt span{justify-content:center;text-align:center;font-size:13px}
+.opt input:checked+span{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600}
+.checks{display:grid;gap:8px}
+.check{display:flex;gap:10px;align-items:flex-start}
+.check input{margin-top:4px;width:18px;height:18px;accent-color:var(--accent);flex:none}
+.progress{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding-block:8px;display:grid;gap:6px}
+.bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent);width:0;transition:width .2s}
+.ptext{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+button,.btn{font:600 15px var(--f-body);border:0;border-radius:8px;padding:12px 18px;cursor:pointer;background:var(--accent);color:var(--on-accent);text-decoration:none;display:inline-flex;align-items:center}
+.ghost{background:transparent!important;color:var(--accent)!important;border:1px solid var(--accent)!important}
+.actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.note{font-size:14px;padding:10px 12px;border-radius:8px;background:var(--accent-soft)}
+.note.ok{background:var(--ok-soft)}
+.note.warn{background:var(--warn-soft)}
+.prof{display:grid;gap:8px}
+.pr{display:grid;grid-template-columns:minmax(0,200px) 1fr 48px;gap:10px;align-items:center;font-size:14px}
+.pr .track{height:10px;background:var(--line);border-radius:5px;overflow:hidden}
+.pr .track i{display:block;height:100%;background:var(--accent)}
+.pr.hl .track i{background:var(--ok)}
+.pr .v{font-variant-numeric:tabular-nums;text-align:right;color:var(--muted)}
+@media (max-width:480px){.pr{grid-template-columns:1fr 48px}.pr .track{grid-column:1/-1}}
+ul.tight{margin:0;padding-left:20px;display:grid;gap:4px}
+.tbl{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{border-bottom:1px solid var(--line);padding:8px 6px;text-align:left;vertical-align:top}
+th{font-weight:600;color:var(--muted);font-size:12px}
+td.n{text-align:center}
+.pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600;background:var(--line)}
+.pill.okk{background:var(--ok-soft);color:var(--ok)}
+.pill.mid{background:var(--accent-soft);color:var(--accent)}
+.pill.hi{background:var(--warn-soft);color:var(--warn)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<style>
+.case{display:grid;gap:10px;padding:16px 0;border-top:1px solid var(--line)}
+.case:first-of-type{border-top:0;padding-top:0}
+.case.missing .qt{color:var(--warn)}
+.prices{display:grid;gap:4px;font-size:14px;padding:10px 12px;border-radius:8px;background:var(--accent-soft)}
+input[type=number]{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;width:160px}
+</style></head><body>
+<div class="wrap">
+  <header class="intro">
+    <div class="eyebrow">ООО «СКИФ» · проверка знаний отдела продаж</div>
+    <h1>Тест менеджера СКИФ</h1>
+    <p>Проверяем, как вы выбираете поставщика, считаете машины и знаете продукт. Отвечайте так, как ответили бы клиенту и снабжению в реальной сделке.</p>
+    <div class="facts"><span class="chip">≈ 30–40 минут</span><span class="chip">5 кейсов + 2 вопроса по продукту</span><span class="chip">Результат видят только собственники</span></div>
+    <p class="muted">Отвечайте самостоятельно, без помощи коллег. В обосновании пишите, почему выбрали именно этот вариант: цена, доставка, сроки, качество, наличие. Ответы сохраняются в браузере, можно вернуться и дописать.</p>
+  </header>
+
+  <form id="form" class="wrap" novalidate>
+    <div class="progress"><div class="bar"><i id="pbar"></i></div><div class="ptext" id="ptext"></div></div>
+
+    <section class="panel">
+      <h2>О вас</h2>
+      <label class="f">Имя и фамилия<input type="text" id="name" autocomplete="name" placeholder="Например, Мария Иванова"></label>
+    </section>
+
+    <section class="panel">
+      <div><h2>Часть 1. Кейсы: выбор поставщика</h2><p class="muted">В каждом кейсе укажите поставщика и обоснуйте выбор.</p></div>
+      <div id="cases"></div>
+    </section>
+
+    <section class="panel">
+      <div><h2>Часть 2. Продукт</h2><p class="muted">Выберите верный вариант и объясните своими словами.</p></div>
+      <div id="theory"></div>
+    </section>
+
+    <div class="actions"><button type="submit">Завершить тест</button><span class="muted" id="formMsg" role="status"></span></div>
+  </form>
+
+  <section id="result" class="panel" hidden></section>
+</div>
+
+<script>
+(function(){
+// Кейсы. opts — варианты поставщика (если есть), trucks — нужно ли число машин
+const CASES=[
+ {id:"c1",t:"Бронницы (Московская область): нужно 1 500 м² сэндвич-панели толщиной 100 мм. Рассчитайте количество машин и выберите поставщика.",
+  prices:["Металл Профиль — 2 500 ₽/м²","Прохо — 2 200 ₽/м²","М31 — 2 800 ₽/м²"],
+  opts:["Металл Профиль","Прохо","М31"],trucks:true},
+ {id:"c2",t:"Саратовская область: нужно 1 500 м² сэндвич-панели с пенополистиролом (ППС) толщиной 80 мм. Какого поставщика мы предложим заказчику?"},
+ {id:"c3",t:"Пенза: нужно 1 500 м² профлиста С21 толщиной 0,5 мм. Какого поставщика мы выберем?"},
+ {id:"c4",t:"Энгельс: нужно 5 000 м² профлиста Н75 толщиной 0,8 мм. Какого поставщика мы выберем?"},
+ {id:"c5",t:"Ленинградская область: нужно 5 000 м² сэндвич-панели толщиной 50 мм. Какого поставщика мы выберем?"}
+];
+const TH=[
+ {id:"t1",t:"Чем отличаются сэндвич-панели с автоматической линии от панелей с полуавтоматической линии?",
+  opts:["Разницы в качестве нет — отличается только цена",
+        "На автоматической линии утеплитель укладывается и склеивается без участия человека: геометрия и склейка стабильнее, производительность выше",
+        "Полуавтоматическая линия всегда даёт более качественную панель, потому что каждую панель контролирует человек",
+        "Автоматические линии делают только панели с пенополистиролом"]},
+ {id:"t2",t:"Чем отличается продукция по ГОСТ от продукции по ТУ?",
+  opts:["Это одно и то же, просто разные названия документа",
+        "ТУ всегда строже ГОСТ",
+        "ГОСТ — единый стандарт, требования одинаковы для всех заводов; ТУ завод разрабатывает сам, и параметры (толщина металла, допуски, покрытие) могут отличаться от ГОСТ",
+        "По ТУ выпускают только импортную продукцию"]}
+];
+const L="АБВГ";
+const $=s=>document.querySelector(s);
+const esc=x=>String(x??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const MAIL="89270962888av@gmail.com", DRAFT="skif-test-sales-v1";
+
+function radios(name,opts){return `<div class="opts" role="radiogroup">`+opts.map((o,k)=>`<label class="opt"><input type="radio" name="${name}" value="${k}"><span>${esc(o)}</span></label>`).join("")+`</div>`}
+$("#cases").innerHTML=CASES.map((c,i)=>`<div class="case" id="b_${c.id}"><div class="qt"><b>${i+1}.</b>${esc(c.t)}</div>`+
+ (c.prices?`<div class="prices">${c.prices.map(esc).join("<br>")}</div>`:"")+
+ (c.trucks?`<label class="f">Сколько машин понадобится?<input type="number" min="0" step="1" id="${c.id}_n" inputmode="numeric"></label>`:"")+
+ (c.opts?`<div class="f" style="font-weight:500">Какого поставщика выбираете?</div>${radios(c.id+"_s",c.opts.concat(["Другой — напишу в обосновании"]))}`
+        :`<label class="f">Поставщик<input type="text" id="${c.id}_s"></label>`)+
+ `<label class="f">Обоснование: почему именно этот поставщик${c.trucks?" и как считали машины":""}<textarea id="${c.id}_w"></textarea></label></div>`).join("");
+$("#theory").innerHTML=TH.map((q,i)=>`<div class="case" id="b_${q.id}"><div class="qt"><b>${CASES.length+i+1}.</b>${esc(q.t)}</div>${radios(q.id+"_s",q.opts.map((o,k)=>L[k]+") "+o))}<label class="f">Объясните своими словами, как рассказали бы клиенту<textarea id="${q.id}_w"></textarea></label></div>`).join("");
+
+const ITEMS=CASES.concat(TH);
+function val(c){
+  const r=document.querySelector(`input[name="${c.id}_s"]:checked`);
+  const t=document.getElementById(c.id+"_s");
+  const s=c.opts?(r?+r.value:null):(t?t.value.trim():"");
+  return {s, n:c.trucks?$("#"+c.id+"_n").value.trim():null, w:$("#"+c.id+"_w").value.trim()};
+}
+function done(c){const v=val(c);return (c.opts?v.s!==null:v.s!=="")&&v.w!==""&&(!c.trucks||v.n!=="")}
+function progress(){const n=ITEMS.filter(done).length;$("#pbar").style.width=(n/ITEMS.length*100)+"%";$("#ptext").textContent=`Готово ${n} из ${ITEMS.length}`}
+function save(){try{const d={name:$("#name").value,v:{}};ITEMS.forEach(c=>d.v[c.id]=val(c));localStorage.setItem(DRAFT,JSON.stringify(d))}catch(e){}}
+function load(){try{const d=JSON.parse(localStorage.getItem(DRAFT)||"null");if(!d)return;$("#name").value=d.name||"";
+ ITEMS.forEach(c=>{const v=d.v[c.id];if(!v)return;
+  if(c.opts){if(v.s!==null){const el=document.querySelector(`input[name="${c.id}_s"][value="${v.s}"]`);if(el)el.checked=true}}else $("#"+c.id+"_s").value=v.s||"";
+  if(c.trucks)$("#"+c.id+"_n").value=v.n||"";$("#"+c.id+"_w").value=v.w||""})}catch(e){}}
+load();progress();
+document.addEventListener("input",()=>{save();progress();ITEMS.forEach(c=>{if(done(c))$("#b_"+c.id).classList.remove("missing")})});
+document.addEventListener("change",()=>{save();progress()});
+
+$("#form").addEventListener("submit",e=>{
+  e.preventDefault();const name=$("#name").value.trim();
+  if(!name){$("#formMsg").textContent="Впишите имя и фамилию.";$("#name").focus();return}
+  const miss=ITEMS.filter(c=>!done(c));ITEMS.forEach(c=>$("#b_"+c.id).classList.toggle("missing",!done(c)));
+  if(miss.length){$("#formMsg").textContent="Не на все вопросы есть ответ и обоснование — они подсвечены.";$("#b_"+miss[0].id).scrollIntoView({behavior:"smooth",block:"center"});return}
+  $("#formMsg").textContent="";render(name);
+});
+
+function render(name){
+  const date=new Date().toLocaleDateString("ru-RU");
+  let lines=[`Тест менеджера СКИФ — ${name}, ${date}`,""];
+  CASES.forEach((c,i)=>{const v=val(c);
+    lines.push(`${i+1}. ${c.t.split(":")[0]}`);
+    if(c.trucks)lines.push(`Машин: ${v.n}`);
+    lines.push(`Поставщик: ${c.opts?(c.opts[v.s]||"другой"):v.s}`);
+    lines.push(`Обоснование: ${v.w}`,"")});
+  TH.forEach((q,i)=>{const v=val(q);
+    lines.push(`${CASES.length+i+1}. ${q.t}`,`Выбран вариант: ${L[v.s]}`,`Своими словами: ${v.w}`,"")});
+  const msg=lines.join("\n").trim();
+  const box=$("#result");box.hidden=false;
+  box.innerHTML=`<div class="eyebrow">Тест завершён</div><h2>${esc(name)}, спасибо!</h2>
+  <p>Остался один шаг — отправьте ответы Анастасии. Результат и разбор она обсудит с вами лично.</p>
+  <div class="actions">
+   <a class="btn" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">Отправить в WhatsApp</a>
+   <a class="btn" href="https://t.me/share/url?url=${encodeURIComponent("Тест менеджера СКИФ")}&text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">Отправить в Telegram</a>
+   <a class="btn" href="https://mail.google.com/mail/?view=cm&fs=1&to=${MAIL}&su=${encodeURIComponent("Тест менеджера СКИФ — "+name)}&body=${encodeURIComponent(msg)}" target="_blank" rel="noopener">Отправить через Gmail</a>
+   <button type="button" class="ghost" id="copyBtn">Скопировать для Max или почты</button><span class="muted" id="copyMsg" role="status"></span>
+  </div>
+  <p class="muted" style="font-size:13px">Для Max или если почта не открылась: нажмите «Скопировать» и вставьте ответы Анастасии в Max или в письмо на <strong style="user-select:all">${MAIL}</strong>.</p>
+  <textarea id="copyText" readonly style="min-height:200px">${esc(msg)}</textarea>`;
+  $("#copyBtn").addEventListener("click",async()=>{const t=$("#copyText");try{await navigator.clipboard.writeText(t.value);$("#copyMsg").textContent="Скопировано"}catch(e){t.focus();t.select();$("#copyMsg").textContent="Текст выделен — скопируйте его"}});
+  box.scrollIntoView({behavior:"smooth",block:"start"});
+}
+})();
+</script>
+</body></html>
