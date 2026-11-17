@@ -110,7 +110,7 @@ input[type=number]{font:inherit;color:var(--fg);background:var(--bg);border:1px 
     </section>
 
     <section class="panel">
-      <div><h2>Часть 2. Продукт</h2><p class="muted">Выберите верный вариант и объясните своими словами.</p></div>
+      <div><h2>Часть 2. Продукт</h2><p class="muted">Ответьте своими словами.</p></div>
       <div id="theory"></div>
     </section>
 
@@ -125,29 +125,21 @@ input[type=number]{font:inherit;color:var(--fg);background:var(--bg);border:1px 
 // Кейсы. opts — варианты поставщика (если есть), trucks — нужно ли число машин
 const CASES=[
  {id:"c1",t:"Бронницы (Московская область): нужно 1 500 м² сэндвич-панели толщиной 100 мм. Рассчитайте количество машин и выберите поставщика.",
-  prices:["Металл Профиль — 2 500 ₽/м²","Прохо — 2 200 ₽/м²","М31 — 2 800 ₽/м²"],
-  opts:["Металл Профиль","Прохо","М31"],trucks:true},
+  prices:["Металл Профиль — 2 500 ₽/м²","Профхолод — 2 200 ₽/м²","М31 — 2 800 ₽/м²"],
+  opts:["Металл Профиль","Профхолод","М31"],trucks:true},
  {id:"c2",t:"Саратовская область: нужно 1 500 м² сэндвич-панели с пенополистиролом (ППС) толщиной 80 мм. Какого поставщика мы предложим заказчику?"},
  {id:"c3",t:"Пенза: нужно 1 500 м² профлиста С21 толщиной 0,5 мм. Какого поставщика мы выберем?"},
  {id:"c4",t:"Энгельс: нужно 5 000 м² профлиста Н75 толщиной 0,8 мм. Какого поставщика мы выберем?"},
  {id:"c5",t:"Ленинградская область: нужно 5 000 м² сэндвич-панели толщиной 50 мм. Какого поставщика мы выберем?"}
 ];
 const TH=[
- {id:"t1",t:"Чем отличаются сэндвич-панели с автоматической линии от панелей с полуавтоматической линии?",
-  opts:["Разницы в качестве нет — отличается только цена",
-        "На автоматической линии утеплитель укладывается и склеивается без участия человека: геометрия и склейка стабильнее, производительность выше",
-        "Полуавтоматическая линия всегда даёт более качественную панель, потому что каждую панель контролирует человек",
-        "Автоматические линии делают только панели с пенополистиролом"]},
- {id:"t2",t:"Чем отличается продукция по ГОСТ от продукции по ТУ?",
-  opts:["Это одно и то же, просто разные названия документа",
-        "ТУ всегда строже ГОСТ",
-        "ГОСТ — единый стандарт, требования одинаковы для всех заводов; ТУ завод разрабатывает сам, и параметры (толщина металла, допуски, покрытие) могут отличаться от ГОСТ",
-        "По ТУ выпускают только импортную продукцию"]}
+ {id:"t1",t:"Чем отличаются сэндвич-панели с автоматической линии от панелей с полуавтоматической линии?"},
+ {id:"t2",t:"Чем отличается продукция по ГОСТ от продукции по ТУ?"}
 ];
 const L="АБВГ";
 const $=s=>document.querySelector(s);
 const esc=x=>String(x??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const MAIL="89270962888av@gmail.com", DRAFT="skif-test-sales-v1";
+const MAIL="89270962888av@gmail.com", DRAFT="skif-test-sales-v2";
 
 function radios(name,opts){return `<div class="opts" role="radiogroup">`+opts.map((o,k)=>`<label class="opt"><input type="radio" name="${name}" value="${k}"><span>${esc(o)}</span></label>`).join("")+`</div>`}
 $("#cases").innerHTML=CASES.map((c,i)=>`<div class="case" id="b_${c.id}"><div class="qt"><b>${i+1}.</b>${esc(c.t)}</div>`+
@@ -156,7 +148,7 @@ $("#cases").innerHTML=CASES.map((c,i)=>`<div class="case" id="b_${c.id}"><div cl
  (c.opts?`<div class="f" style="font-weight:500">Какого поставщика выбираете?</div>${radios(c.id+"_s",c.opts.concat(["Другой — напишу в обосновании"]))}`
         :`<label class="f">Поставщик<input type="text" id="${c.id}_s"></label>`)+
  `<label class="f">Обоснование: почему именно этот поставщик${c.trucks?" и как считали машины":""}<textarea id="${c.id}_w"></textarea></label></div>`).join("");
-$("#theory").innerHTML=TH.map((q,i)=>`<div class="case" id="b_${q.id}"><div class="qt"><b>${CASES.length+i+1}.</b>${esc(q.t)}</div>${radios(q.id+"_s",q.opts.map((o,k)=>L[k]+") "+o))}<label class="f">Объясните своими словами, как рассказали бы клиенту<textarea id="${q.id}_w"></textarea></label></div>`).join("");
+$("#theory").innerHTML=TH.map((q,i)=>`<div class="case" id="b_${q.id}"><div class="qt"><b>${CASES.length+i+1}.</b>${esc(q.t)}</div><label class="f">Ваш ответ — своими словами, как объяснили бы клиенту<textarea id="${q.id}_w"></textarea></label></div>`).join("");
 
 const ITEMS=CASES.concat(TH);
 function val(c){
@@ -165,12 +157,12 @@ function val(c){
   const s=c.opts?(r?+r.value:null):(t?t.value.trim():"");
   return {s, n:c.trucks?$("#"+c.id+"_n").value.trim():null, w:$("#"+c.id+"_w").value.trim()};
 }
-function done(c){const v=val(c);return (c.opts?v.s!==null:v.s!=="")&&v.w!==""&&(!c.trucks||v.n!=="")}
+function done(c){const v=val(c);const hasS=c.opts||document.getElementById(c.id+"_s");return (!hasS||(c.opts?v.s!==null:v.s!==""))&&v.w!==""&&(!c.trucks||v.n!=="")}
 function progress(){const n=ITEMS.filter(done).length;$("#pbar").style.width=(n/ITEMS.length*100)+"%";$("#ptext").textContent=`Готово ${n} из ${ITEMS.length}`}
 function save(){try{const d={name:$("#name").value,v:{}};ITEMS.forEach(c=>d.v[c.id]=val(c));localStorage.setItem(DRAFT,JSON.stringify(d))}catch(e){}}
 function load(){try{const d=JSON.parse(localStorage.getItem(DRAFT)||"null");if(!d)return;$("#name").value=d.name||"";
  ITEMS.forEach(c=>{const v=d.v[c.id];if(!v)return;
-  if(c.opts){if(v.s!==null){const el=document.querySelector(`input[name="${c.id}_s"][value="${v.s}"]`);if(el)el.checked=true}}else $("#"+c.id+"_s").value=v.s||"";
+  if(c.opts){if(v.s!==null){const el=document.querySelector(`input[name="${c.id}_s"][value="${v.s}"]`);if(el)el.checked=true}}else if($("#"+c.id+"_s"))$("#"+c.id+"_s").value=v.s||"";
   if(c.trucks)$("#"+c.id+"_n").value=v.n||"";$("#"+c.id+"_w").value=v.w||""})}catch(e){}}
 load();progress();
 document.addEventListener("input",()=>{save();progress();ITEMS.forEach(c=>{if(done(c))$("#b_"+c.id).classList.remove("missing")})});
@@ -193,7 +185,7 @@ function render(name){
     lines.push(`Поставщик: ${c.opts?(c.opts[v.s]||"другой"):v.s}`);
     lines.push(`Обоснование: ${v.w}`,"")});
   TH.forEach((q,i)=>{const v=val(q);
-    lines.push(`${CASES.length+i+1}. ${q.t}`,`Выбран вариант: ${L[v.s]}`,`Своими словами: ${v.w}`,"")});
+    lines.push(`${CASES.length+i+1}. ${q.t}`,`Ответ: ${v.w}`,"")});
   const msg=lines.join("\n").trim();
   const box=$("#result");box.hidden=false;
   box.innerHTML=`<div class="eyebrow">Тест завершён</div><h2>${esc(name)}, спасибо!</h2>
