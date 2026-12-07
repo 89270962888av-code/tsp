@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Тест по зимней акции</title>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,400;0,600;0,800;1,500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: деловой, коротко, как планёрка отдела продаж
+   IDEA: тренажёр по воронке Битрикса — вопрос и правильное правило сразу после ответа
+   PICTURE: сам тест — крупная карточка вопроса с прогресс-шкалой
+   COLOUR and TYPE: бордовый СКИФ #811309, белый, графит; Montserrat
+   LAYOUT: одна колонка до 720px, шапка-бордовая полоса, карточка, итог */
+:root{color-scheme:light dark;--bg:light-dark(#F2F5F8,#14161A);--card:light-dark(#FFFFFF,#1E2126);--ink:light-dark(#151515,#ECEEF1);--mute:light-dark(#4A4F57,#A9AFB7);--line:light-dark(#DDE2E7,#33373E);--br:#811309;--brl:light-dark(#811309,#E0574B);--ok:light-dark(#1F7A45,#5CC98A);--okbg:light-dark(#E6F4EC,#173323);--no:light-dark(#B3261E,#F08A82);--nobg:light-dark(#FBE9E7,#3A1C1A)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'Montserrat',Arial,sans-serif;overflow-x:clip}
+button,input{font:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{background:var(--br);color:#fff;padding:clamp(22px,4vw,40px) max(5vw,16px) clamp(26px,4vw,44px);background-image:repeating-linear-gradient(180deg,transparent 0 58px,rgba(255,255,255,.09) 58px 60px)}
+.top .in{max-width:720px;margin:0 auto}
+.top p{margin:0;color:#F3DCD9;font-size:15px}
+.top h1{margin:6px 0 8px;font-size:clamp(28px,5vw,40px);line-height:1.08;font-weight:800;text-wrap:balance}
+.terms{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.terms span{background:rgba(255,255,255,.14);padding:6px 10px;font-size:13px;font-weight:600}
+</style>
+<header class="top"><div class="in">
+<p>ГК «СКИФ» · отдел продаж</p>
+<h1>Тест: зимнее предложение «Фиксация цены — отгрузка весной»</h1>
+<p>7 вопросов по условиям акции и возражениям. После каждого ответа — правильная реплика из скрипта.</p>
+<div class="terms"><span>до 25 декабря</span><span>цена до 31.03.2027</span><span>30% или 15% + 15%</span><span>≈200 ₽/м²</span></div>
+</div></header>
+<style>
+main{max-width:720px;margin:0 auto;padding:24px max(4vw,16px) 56px}
+.card{background:var(--card);border:1px solid var(--line);padding:clamp(20px,4vw,32px)}
+.bar{height:6px;background:var(--line);margin:0 0 18px}.bar i{display:block;height:100%;background:var(--brl);width:0;transition:width .3s}
+.meta{display:flex;justify-content:space-between;gap:12px;font-size:13px;color:var(--mute);font-weight:600;margin-bottom:8px}
+.q{margin:0 0 6px;font-size:clamp(20px,3.4vw,24px);line-height:1.25;font-weight:800;text-wrap:balance}
+.ctx{margin:0 0 16px;color:var(--mute);font-size:15px}
+.opts{display:grid;gap:10px}
+.opt{display:flex;gap:12px;align-items:flex-start;text-align:left;width:100%;min-height:48px;padding:12px 14px;background:transparent;color:var(--ink);border:1.5px solid var(--line);cursor:pointer;line-height:1.4;font-size:15px}
+.opt:hover:not(:disabled){border-color:var(--brl)}
+.opt:focus-visible,.btn:focus-visible,input:focus-visible{outline:3px solid var(--brl);outline-offset:2px}
+.opt b{flex:none;width:24px;height:24px;display:grid;place-items:center;border:1.5px solid var(--line);font-size:13px}
+.opt.ok{border-color:var(--ok);background:var(--okbg)}.opt.ok b{background:var(--ok);border-color:var(--ok);color:#fff}
+.opt.no{border-color:var(--no);background:var(--nobg)}.opt.no b{background:var(--no);border-color:var(--no);color:#fff}
+.opt:disabled{cursor:default}
+.why{margin-top:16px;padding:14px 16px;border-left:4px solid var(--brl);background:var(--bg);font-size:15px}
+.why strong{display:block;margin-bottom:4px}
+.nav{display:flex;justify-content:flex-end;gap:10px;margin-top:18px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;text-decoration:none;min-height:46px;padding:11px 22px;border:0;background:var(--br);color:#fff;font-weight:800;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--brl);border:1.5px solid var(--brl)}
+.btn:disabled{opacity:.4;cursor:default}
+label{display:block;font-weight:600;font-size:14px;margin-bottom:6px}
+input{width:100%;min-height:46px;padding:10px 12px;font-size:16px;border:1.5px solid var(--line);background:var(--card);color:var(--ink)}
+.score{font-size:clamp(48px,10vw,72px);font-weight:800;line-height:1;color:var(--brl);margin:4px 0 6px}
+.list{margin:16px 0 0;padding:0;list-style:none;display:grid;gap:8px;font-size:14px}
+.list li{display:flex;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.list .m{flex:none;font-weight:800;width:18px}
+.note{font-size:13px;color:var(--mute);margin-top:12px}
+</style>
+<main><div class="card" id="app" aria-live="polite"></div>
+<p class="note">Условия переноса отгрузки на 2–4 недели и скидки 3–5% за 100% оплату — только после утверждения собственниками.</p></main>
+<script>
+{
+const Q=[{"q": "До какого числа действует условие по текущему счёту и до какой даты фиксируется цена?", "o": ["До 31 декабря, цена — до 28 февраля", "До 25 декабря, цена — до 31 марта 2027", "До 15 января, цена — до 30 апреля", "До 25 декабря, цена — до конца 2027 года"], "a": 1, "w": "Условие по счёту — до 25 декабря. Цена закрепляется в договоре до 31 марта 2027. Обе даты называем в каждом звонке: дата и создаёт решение."}, {"q": "Клиент хочет зафиксировать цену, но 30% сразу для него много. Что предлагаем?", "o": ["Скидку 5%, чтобы он решился", "Подождать до весны, там посмотрим", "Частями: 15% до 25 декабря и 15% в январе, цена фиксируется с первого платежа", "Фиксацию без предоплаты под гарантийное письмо"], "a": 2, "w": "Поэтапная оплата 15% + 15%. Цена фиксируется с первого платежа. Скидку сами не обещаем — только в обмен на шаг клиента и по согласованию с Виталием."}, {"q": "У клиента 1 000 м² сэндвич-панелей. Какую выгоду называем?", "o": ["Около 200 000 ₽ — по 200 ₽ на каждый м²", "Около 20 000 ₽", "Около 2 000 000 ₽", "Выгоду не называем, только процент"], "a": 0, "w": "Считаем заранее: м² × 200 ₽. 1 000 м² × 200 ₽ = 200 000 ₽ только на панелях. Называем сумму в рублях, а не «экономию» вообще."}, {"q": "Клиент: «Нет, не интересно». Ваши действия?", "o": ["Повторить выгоду ещё раз, громче и подробнее", "Не спорить и задать один вопрос: «Стройка ещё в планах или уже решили по-другому?»", "Поблагодарить и закрыть сделку как проваленную", "Сразу предложить скидку"], "a": 1, "w": "Не уговариваем. Один вопрос определяет дальнейший путь: в планах — объясняем, зачем фиксировать сейчас; купили у другого — узнаём, на чём выиграл конкурент; отложили — ставим дату возврата в Битрикс."}, {"q": "Клиент: «Цены сейчас падают, зачем фиксировать?»", "o": ["Спорить: цены на металл не падают", "Согласиться: металл в этом году дешевел. Но перед сезоном прокат дорожает и растут сроки — вы фиксируете и цену, и место в графике", "Сказать, что акция скоро закончится, и больше ничего", "Пообещать вернуть разницу, если цена упадёт"], "a": 1, "w": "Соглашаемся с фактом и переводим на сезон: весной дорожает прокат, очередь на производство 1–1,5 месяца. Обещание «пересчитаем, если прайс станет ниже» — только если собственники его согласовали."}, {"q": "Клиент: «У конкурента дешевле». Правильный ответ?", "o": ["«Пришлите их КП — сравню построчно: металл, утеплитель, доборы, доставка». Цену и конкурента — в Битрикс", "«Сделаем дешевле, чем у них», не глядя в их расчёт", "«У нас качество лучше», без деталей", "Отпустить клиента, раз дешевле"], "a": 0, "w": "Сравниваем построчно: толщина металла, тип и плотность утеплителя, доборы, крепёж, доставка. Если комплектация одинаковая — смотрим цену, если нет — предлагаем эконом-вариант без потери для объекта."}, {"q": "Клиент просит скидку 5% за 100% оплату из бюджета 2026 и перенос отгрузки на месяц. Что делаете?", "o": ["Соглашаетесь сразу, чтобы не потерять сделку", "Отказываете: таких условий нет", "Говорите, что уточните условия, и согласуете с руководством — сами такие условия не обещаете", "Даёте 3% вместо 5%"], "a": 2, "w": "Скидка 3–5% за 100% оплату и перенос отгрузки на 2–4 недели — условия, которые утверждают собственники. До утверждения не обещаем, но и не отказываем: фиксируем запрос в Битрикс и согласовываем."}];
+const app=document.getElementById('app');
+const L='АБВГ';
+let i=-1,picked=[],name='';
+try{name=localStorage.getItem('skif-quiz-name')||''}catch(e){}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function start(){
+app.innerHTML=`<p class="q">Проверьте себя перед звонками</p><p class="ctx">Выберите ответ — сразу увидите правильное правило. В конце скопируйте результат и отправьте руководителю.</p>
+<label for="nm">Ваше имя</label><input id="nm" autocomplete="name" value="${esc(name)}" placeholder="Например, Иван Петров">
+<div class="nav"><button class="btn" id="go">Начать тест →</button></div>`;
+const nm=document.getElementById('nm');
+document.getElementById('go').onclick=()=>{name=nm.value.trim();try{localStorage.setItem('skif-quiz-name',name)}catch(e){}i=0;picked=[];show()};
+nm.addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('go').click()});
+}
+function show(){
+const x=Q[i],p=picked[i];
+app.innerHTML=`<div class="meta"><span>Вопрос ${i+1} из ${Q.length}</span><span>Верно: ${picked.filter((v,k)=>v===Q[k].a).length}</span></div>
+<div class="bar"><i style="width:${(i/Q.length)*100}%"></i></div>
+<p class="q">${x.q}</p><p class="ctx">${p===undefined?'Выберите один вариант.':''}</p>
+<div class="opts">${x.o.map((t,k)=>{let c='';if(p!==undefined){if(k===x.a)c='ok';else if(k===p)c='no'}return `<button class="opt ${c}" data-k="${k}" ${p!==undefined?'disabled':''}><b>${L[k]}</b><span>${t}</span></button>`}).join('')}</div>
+${p!==undefined?`<div class="why"><strong>${p===x.a?'Верно.':'Не совсем.'}</strong>${x.w}</div>`:''}
+<div class="nav">${i>0?'<button class="btn ghost" id="back">← Назад</button>':''}<button class="btn" id="next" ${p===undefined?'disabled':''}>${i===Q.length-1?'Результат →':'Дальше →'}</button></div>`;
+app.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{picked[i]=+b.dataset.k;show();app.querySelector('.why')?.scrollIntoView({block:'nearest',behavior:'smooth'})});
+document.getElementById('next').onclick=()=>{if(i<Q.length-1){i++;show()}else result()};
+const bk=document.getElementById('back');if(bk)bk.onclick=()=>{i--;show()};
+app.querySelector('.opt:not(:disabled)')?.focus({preventScroll:true});
+}
+function result(){
+const n=picked.filter((v,k)=>v===Q[k].a).length;
+const verdict=n===Q.length?'Готовы к звонкам.':n>=5?'Хорошо. Перечитайте пояснения к ошибкам.':'Нужно ещё раз пройти скрипт перед звонками.';
+const miss=Q.map((x,k)=>picked[k]===x.a?null:k+1).filter(Boolean);
+const txt=`Тест «Зимнее предложение»: ${name||'менеджер'} — ${n} из ${Q.length}${miss.length?' (ошибки в вопросах '+miss.join(', ')+')':''}`;
+app.innerHTML=`<div class="bar"><i style="width:100%"></i></div><p class="ctx" style="margin:0">${esc(name||'Ваш результат')}</p>
+<p class="score">${n} из ${Q.length}</p><p class="q" style="font-size:20px">${verdict}</p>
+<ul class="list">${Q.map((x,k)=>`<li><span class="m" style="color:var(${picked[k]===x.a?'--ok':'--no'})">${picked[k]===x.a?'✓':'✕'}</span><span>${k+1}. ${x.q}</span></li>`).join('')}</ul>
+<div class="nav"><button class="btn ghost" id="again">Пройти заново</button><a class="btn" href="https://wa.me/?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">WhatsApp</a><a class="btn" href="https://t.me/share/url?url=${encodeURIComponent('Тест по зимней акции')}&text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">Telegram</a><a class="btn" href="https://mail.google.com/mail/?view=cm&fs=1&to=89270962888av@gmail.com&su=${encodeURIComponent('Тест по зимней акции — '+(name||''))}&body=${encodeURIComponent(txt)}" target="_blank" rel="noopener">Gmail</a><button class="btn" id="copy">Скопировать для Max</button></div><p class="note" id="cp"></p>`;
+document.getElementById('again').onclick=()=>{i=0;picked=[];show()};
+document.getElementById('copy').onclick=async()=>{const cp=document.getElementById('cp');try{await navigator.clipboard.writeText(txt);cp.textContent='Скопировано — отправьте руководителю в мессенджер.'}catch(e){cp.textContent=txt}};
+}
+start();
+}
+</script>
+</body>
+</html>
