@@ -22,12 +22,12 @@
           poly([at(i / n, 0.02 * H), at((i + 1) / n, 0.02 * H), at((i + 1) / n, H), at(i / n, H)], gate ? shade(col, 1.45) : col, { two: true, w: gate ? 1.6 : 0.5, stroke: gate ? "#821308" : "#0006" });
         }
       }
-      dims.push([[0, 0, 0], [a, 0, 0], `всего ${ru(r.len)} м`], [[a, 0, 0], [a, 0, H], `${ru(h)} м`]);
+      dims.push([[0, 0, 0], [a, 0, 0], `всего ${ru(r.len)} м`], [[0, 0, 0], [0, 0, H], `${ru(h)} м`]);
       return { G, dims, c: [a / 2, a / 2, H / 2] };
     }
     const house = st.kind === "house", b = house ? st.h : st.b;
     let L = b.L, W = b.W; if (house && b.form === "hip" && L < W) [L, W] = [W, L];
-    const H = house ? Math.max(2.4, Math.min(b.height, 9)) : b.H, ov = b.over || 0;
+    const H = house ? Math.max(2.4, Math.min(b.height, 9)) : b.H, ov = (b.over || 0) + (st.kind === "panel" && r.B ? r.B.out : 0);
     const form = house ? { two: "2", one: "1", hip: "hip" }[b.form] : b.roof;
     const k = form === "0" ? 0 : house ? Math.tan((b.deg * Math.PI) / 180) : b.slope / 100;
     const wallC = house ? "#EDE7E1" : st.kind === "panel" ? hex(st.pan.outer) : st.sh.wallOn ? hex(st.sh.color) : "#E9E4E1";

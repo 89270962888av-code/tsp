@@ -209,9 +209,9 @@ function layoutRoof(R, P, flags) {
   const Ls = [];
   if (k === 1) Ls.push(S); else { const each = Math.ceil((S + (k - 1) * ov) / k / 10) * 10; for (let i = 0; i < k; i++) Ls.push(i < k - 1 ? each : S + (k - 1) * ov - each * (k - 1)); }
   if (R.slopeDeg != null) {
-    const need = k > 1 ? 8 : 5, min = P.roof.minDeg ?? 5;
-    if (R.slopeDeg < need && R.slopeDeg >= min && min < 5) flags.push({ lvl: "warn", wall: "Кровля", t: `уклон ${fmtDeg(R.slopeDeg)}° меньше ${need}° по СП 362${k > 1 ? " (есть стык по скату)" : ""} — согласовать с проектировщиком` });
-    else if (R.slopeDeg < need) flags.push({ lvl: "err", wall: "Кровля", t: `уклон ${fmtDeg(R.slopeDeg)}° меньше допустимого ${need}° (СП 362, минвата${k > 1 ? ", стык по скату" : ""}) — кровлю из ТСП делать нельзя` });
+    const need = k > 1 ? 8 : 5, min = P.roof.minDeg ?? 5, low = R.slopeDeg < need - 0.15; // 8,5 % и 14 % считаем за 5° и 8°
+    if (low && R.slopeDeg >= min && min < 5) flags.push({ lvl: "warn", wall: "Кровля", t: `уклон ${fmtDeg(R.slopeDeg)}° меньше ${need}° по СП 362${k > 1 ? " (есть стык по скату)" : ""} — согласовать с проектировщиком` });
+    else if (low) flags.push({ lvl: "err", wall: "Кровля", t: `уклон ${fmtDeg(R.slopeDeg)}° меньше допустимого ${need}° (СП 362, минвата${k > 1 ? ", стык по скату" : ""}) — кровлю из ТСП делать нельзя` });
   }
   const nAcross = Math.ceil(R.length / W - 1e-9);
   for (let s = 0; s < (R.slopes || 1); s++) {
