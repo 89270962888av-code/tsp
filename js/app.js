@@ -328,7 +328,7 @@
     for (const m of Object.keys(Rules.SHEETS)) for (const t of Rules.SHEETS[m].high ? [0.7, 0.8, 0.9] : [0.4, 0.45, 0.5, 0.55, 0.6, 0.7]) for (const z of ["RAL", "ОЦ"]) add(`Профлист ${m} ${ru(t)} мм ${z}`, "м²");
     for (const m of Object.keys(Rules.TILES)) if (!Rules.TILES[m].sheet) for (const t of [0.45, 0.5]) add(`Металлочерепица ${m} ${ru(t)} мм RAL`, "м²");
     add("Доборные элементы", "м²");
-    const P = Core.DEFAULTS.screws; for (const L of [...new Set([...Object.values(P["Z-LOCK"]), ...Object.values(P.roof)])].sort((a, b) => a - b)) add(`Саморез 5,5/6,3×${L}`, "шт");
+    const N = { ...Rules.NORMS, ...norms }; for (const L of [...new Set([...[50, 80, 100, 120, 150, 200].map((t) => t + N.scrWallAdd), ...[80, 100, 120, 150, 200, 250].map((t) => t + N.scrRoofAdd)])].sort((a, b) => a - b)) add(`Саморез 5,5/6,3×${L}`, "шт");
     for (const s of ["4,8×19", "4,8×35", "4,8×70", "5,5×19", "5,5×25", "4,2×16"]) add(`Саморез ${s}`, "шт");
     for (const [k, u] of [["Лента бутиловая", "п.м."], ["Герметик 280 мл", "шт"], ["Уплотнитель под конёк", "п.м."], ["Y-тройник конька", "шт"], ["Снегозадержатель СЗТ-150, п.м.", "п.м."], ["Столб 60×60", "шт"], ["Столб 80×80", "шт"], ["Лага 40×20", "шт"], ["Лага 40×25", "шт"], ["Лага 60×30", "шт"]]) add(k, u);
     for (const k of ["Жёлоб 3 м", "Держатель жёлоба", "Соединитель жёлоба", "Угол жёлоба наружный 90°", "Заглушка жёлоба", "Воронка", "Паук", "Колено 60°", "Соединительная труба 1 м", "Труба 3 м", "Держатель трубы", "Колено сливное"]) add(k, "шт");
@@ -336,7 +336,6 @@
     for (const [k, u] of Rules.WORKS) add(k, u);
     return out;
   }
-  const Core = { DEFAULTS }; // из core-tsp.js
   function priceDlg() {
     const n = Object.keys(priceBook).length;
     $("#dlg").innerHTML = `<h2>Прайс</h2><p>${n ? `Загружено цен: ${n}.` : "Цены пока не загружены."} Прайс хранится только в этом браузере и на сайт не попадает.</p><p class="hint">Скачайте таблицу, впишите цены для клиента с НДС в последний столбец и загрузите её обратно. Там же строки с доплатой за малый объём панелей и скидкой от 100 м². В КП любую цену можно поменять.</p><div class="acts"><button type="button" class="red" data-do="load">Загрузить Excel</button><button type="button" data-do="tpl">Скачать таблицу</button>${n ? `<button type="button" data-do="wipe">Очистить</button>` : ""}<button type="button" data-do="close">Закрыть</button></div>`;
@@ -344,16 +343,15 @@
   }
   const NF = [
     ["foam", "Зазор на пену", "мм", "вычитается один раз из каждой панели"], ["wallCheck", "Запас в проверке стен по площади", "%", "сравнивается с раскладкой"], ["wallReserve", "Запасные стеновые панели сверх раскладки", "%", ""], ["roofReserve", "Запасные кровельные панели", "%", "в справочнике 5–10 %, в примере на склад не добавлены"], ["roofOverlap", "Нахлёст кровельных панелей по скату", "мм", ""],
-    ["sheetReserve", "Запас профлиста", "%", ""], ["sheetOverlap", "Нахлёст рядов профлиста на кровле", "мм", "по СП 250, завод допускает 200"], ["tileReserve", "Запас листа на кровлю дома", "%", "в справочнике 5 % указаны только для профлиста"], ["tileOverlap", "Нахлёст рядов металлочерепицы", "мм", "точный даёт завод"],
-    ["doborReserve", "Запас доборных", "%", ""], ["fixReserve", "Запас крепежа", "%", ""], ["scrWall", "Саморезов на м² стены", "шт", ""], ["scrRoof", "Саморезов на м² кровли из панелей", "шт", ""], ["scrHouse", "Саморезов на м² кровли дома", "шт", "обычно 6–8"], ["pipeArea", "Площадь крыши на одну трубу водостока", "м²", ""],
+    ["sheetReserve", "Запас профлиста", "%", ""], ["sheetOverlap", "Нахлёст рядов профлиста на кровле", "мм", ""], ["tileReserve", "Запас листа на кровлю дома", "%", ""], ["tileOverlap", "Нахлёст рядов металлочерепицы", "мм", ""],
+    ["doborReserve", "Запас доборных", "%", ""], ["fixReserve", "Запас крепежа", "%", ""], ["scrWall", "Саморезов на м² стены", "шт", ""], ["scrRoof", "Саморезов на м² кровли из панелей", "шт", ""], ["scrWallAdd", "Саморез на стену: толщина панели плюс", "мм", ""], ["scrRoofAdd", "Саморез на кровлю из панелей: толщина плюс", "мм", "крепим в гребень волны"], ["scrHouse", "Саморезов на м² кровли дома", "шт", "обычно 6–8"], ["pipeArea", "Площадь крыши на одну трубу водостока", "м²", ""],
   ];
   function normsDlg() {
     $("#dlg").innerHTML = `<h2>Настройки</h2><label class="chk"><input type="checkbox" id="money" ${money ? "checked" : ""}> Считать цены и делать КП</label><p class="hint">Обычно выключено: цены проставляет снабжение в Битрикс24. Если включить, появятся кнопка «Прайс», цены и КП в PDF.</p><h3>Нормы расчёта</h3><p class="hint">Меняйте, если правило или завод другие. Нормы сохраняются в этом браузере.</p>${NF.map(([k, t, u, h]) => `<label class="nrm"><span>${t}${h ? `<small>${h}</small>` : ""}</span><span class="fld"><span class="in"><input data-norm="${k}" inputmode="decimal" value="${ru(norms[k])}"><span>${u}</span></span></span></label>`).join("")}
-      <label class="nrm"><span>Длина саморезов для панелей<small>у справочника короче: толщина + прогон + 15 мм</small></span><select data-norm="scrLen"><option value="mp" ${norms.scrLen === "mp" ? "selected" : ""}>каталог</option><option value="mat" ${norms.scrLen === "mat" ? "selected" : ""}>справочник</option></select></label>
       <div class="acts"><button type="button" class="red" data-do="close">Готово</button><button type="button" data-do="reset">Вернуть исходные</button></div>`;
     $("#dlg").open || $("#dlg").showModal();
   }
-  $("#dlg").addEventListener("change", (e) => { if (e.target.id === "money") { money = e.target.checked; store.set(K.money, money); render(true); return; } const k = e.target.dataset.norm; if (!k) return; norms[k] = k === "scrLen" ? e.target.value : Math.max(0, num(e.target.value)); store.set(K.norms, norms); render(true); });
+  $("#dlg").addEventListener("change", (e) => { if (e.target.id === "money") { money = e.target.checked; store.set(K.money, money); render(true); return; } const k = e.target.dataset.norm; if (!k) return; norms[k] = Math.max(0, num(e.target.value)); store.set(K.norms, norms); render(true); });
   $("#mPrice").onclick = priceDlg; $("#mNorms").onclick = normsDlg;
   $("#mNew").onclick = () => { const old = st; st = clone(START); go(0); toast("Начат новый расчёт. Прежний можно вернуть кнопкой «Назад» в течение минуты."); undo = old; $("#back").disabled = false; setTimeout(() => (undo = null), 60000); };
   let undo = null; const back = $("#back").onclick; $("#back").onclick = () => { if (undo && st.step === 0) { st = undo; undo = null; go(st.step); toast("Прежний расчёт вернулся."); } else back(); };
