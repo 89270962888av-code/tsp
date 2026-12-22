@@ -3,9 +3,9 @@
    Модуль не трогает страницу: на вход данные шагов и нормы, на выход позиции, проверки и допущения.
    Размеры зданий в метрах, проёмы и толщины в миллиметрах. */
 (function (root, make) {
-  if (typeof module !== "undefined" && module.exports) module.exports = make(require("./core-tsp.js"));
-  else root.Rules = make({ compute, DEFAULTS, clone });
-})(typeof self !== "undefined" ? self : this, function (Core) {
+  if (typeof module !== "undefined" && module.exports) module.exports = make(require("./core-tsp.js"), require("./steel.js"));
+  else root.Rules = make({ compute, DEFAULTS, clone }, root.Steel);
+})(typeof self !== "undefined" ? self : this, function (Core, Steel) {
   "use strict";
 
   /* ---------- нормы, которые менеджер может поменять ---------- */
@@ -14,6 +14,7 @@
     sheetReserve: 5, sheetOverlap: 250, tileReserve: 5, tileOverlap: 150,
     doborReserve: 10, fixReserve: 10, scrWall: 2, scrRoof: 3, scrDobor: 5, scrWallAdd: 40, scrRoofAdd: 80,
     scrHouse: 8, sealTube: 17.5, pipeArea: 94, truckKg: 20000,
+    steelDetails: 8, steelWaste: 3,
   };
 
   /* ---------- справочники ---------- */
@@ -458,9 +459,51 @@
     return { kind: "house", items, flags, notes, L, width, half, s0, S, k, area: r2(area), slopes, places, lens, extra, ridge, hipLen, eaves, snowRows, gutter: g, kg, trucks, key: [["Кровля", `${ru(items[0].qty, 1)} м²`, `${all.length} листов`], ["Площадь крыши", `${ru(area, 1)} м²`, `скат ${ru(s0)} м`], ["Лист", `${ru(S)} м`, "самый длинный"]] };
   }
 
+  /* ================= 5. МЕТАЛЛОКОНСТРУКЦИИ ================= */
+  const r3 = (x) => Math.round(x * 1000) / 1000;
+  const ROOF_KN = { panel: 0.3, sheet: 0.12 }, WALL_KN = { h: 0.25, v: 0.1, none: 0 };
+  function calcMetal(st, N) {
+    const { b, m, ext } = st, roof = m.att ? "1" : b.roof, mid = m.mid && !m.att, B = building({ ...b, roof, over: 0 }), items = [], flags = [], notes = [];
+    const L = b.L * 1000, W = b.W * 1000, k = B.slopes ? b.slope / 100 : 0, gable = B.two ? (x) => b.H + k * Math.min(x, b.W - x) : B.one ? (x) => b.H + k * x : () => b.H;
+    const walls = [["А", b.L, () => b.H], ["Б", b.L, () => b.H + (B.one ? B.rise : 0)], ["1", b.W, gable], ["2", b.W, gable]].map(([code, len, h]) => ({ code, len, grid: gridOf(len * 1000, Math.round((code < "А" ? b.fw : b.step) * 1000)), openings: [], height: b.H * 1000, heightAt: (x) => h(x / 1000) * 1000 }));
+    place(st.ops, walls, flags);
+    if (m.att && walls[1].openings.length) flags.push({ lvl: "err", where: "Стена Б", t: "здесь каркас примыкает к зданию, перенесите проёмы на другие стены" });
+    // связи по колоннам ставим в пролёт без проёмов, ближайший к середине
+    const nb = walls[0].grid.length - 1, busy = (i) => walls.slice(0, m.att ? 1 : 2).some((w) => { const g = w.grid, [a, z] = w.code === "Б" ? [g[nb] - g[nb - i], g[nb] - g[nb - i - 1]] : [g[i], g[i + 1]]; return w.openings.some((o) => { const [p, q] = w.code === "Б" ? [g[nb] - o.x1, g[nb] - o.x0] : [o.x0, o.x1]; return p < z && q > a; }); });
+    const order0 = Array.from({ length: nb }, (_, i) => i).sort((x, y) => Math.abs(x - (nb - 1) / 2) - Math.abs(y - (nb - 1) / 2)), free = order0.find((i) => !busy(i)), braceBay = free ?? order0[0];
+    if (free == null) flags.push({ lvl: "warn", where: "Связи", t: "проёмы заняли все пролёты: вертикальные связи делают портальными, это решает конструктор" });
+    const gates = st.ops.filter((o) => o.t === "Ворота" && o.n > 0).map((o) => ({ w: o.w / 1000, h: o.h / 1000, n: o.n })), small = st.ops.filter((o) => o.t !== "Ворота" && o.n > 0).map((o) => ({ t: o.t, w: o.w / 1000, h: o.h / 1000, n: o.n }));
+    const F = Steel.frame({ L: b.L, W: b.W, H: b.H, roof, slope: k, step: b.step, fw: b.fw, purlin: b.purlin, over: B.slopes ? b.over : 0, att: m.att, mid, snow: m.snow, wind: m.wind, terrain: m.terrain, mu: m.att ? 2 : 1, roofLoad: ROOF_KN[m.roofType] + (m.extra || 0) * 0.00981, wall: m.wallType, wallLoad: WALL_KN[m.wallType], rigel: b.rigel, steel: m.steel, colType: m.colType, purlinType: m.purlinType, bolted: m.bolted, depth: m.depth || 0, details: N.steelDetails, gates, small, rails: m.rails, fnd: m.fnd ? { d: m.fndD, depth: m.fndH } : null });
+    flags.push(...F.flags);
+    const T = (group, name, x, more) => items.push(item(group, "Металлоконструкции", name, r3(x / 1000), "т", { steel: true, ...more }));
+    for (const x of F.parts) T(x.open ? "Обрамление проёмов" : "Каркас", `${x.name}, ${x.s.full}`, x.kg, { pcs: x.pcs, meters: r2(x.m), note: [x.one ? `длина ${ru(x.one)} м` : "", x.id === "tie" ? "" : m.steel].filter(Boolean).join(", ") });
+    T("Детали и метизы", "Фасонки, фланцы, рёбра, столики", F.det, { note: `доля на узлы, ${ru(N.steelDetails)} % от ферм` });
+    T("Детали и метизы", "Опорные плиты колонн", F.plate, { pcs: sum(F.bases, (x) => x.n), note: "плиты под колонны и стойки" });
+    if (m.anchors) for (const a of F.anchors) items.push(item("Детали и метизы", `Анкерный блок М${a.d}`, `Анкерный блок М${a.d}`, a.sets, "шт", { note: `болтов ${a.n}, длина около ${ru(a.l, 1)} м, всего ${ru(a.kg, 0)} кг` }));
+    items.push(item("Детали и метизы", "Болты, гайки, шайбы", "Болты, гайки, шайбы", up(F.bolts), "кг", { note: m.bolted ? "все соединения на болтах" : "прогоны на сварке" }));
+    if (F.fnd) { items.push(item("Фундамент", "Бетон для свай", "Бетон для буронабивных свай", r2(F.fnd.m3), "м³", { note: `${F.fnd.n} свай, диаметр ${ru(m.fndD)} м, глубина ${ru(m.fndH)} м` }), item("Фундамент", "Арматура для свай", "Арматура для свай", r3(F.fnd.kg / 1000), "т", { note: "6 стержней Ø12, хомуты Ø6 через 200 мм" })); notes.push("Размеры свай заданы условно. Их определяют по геологии и нагрузкам на фундамент."); }
+    if (m.works) {
+      const w = [["Изготовление металлоконструкций", F.kg / 1000, "т"], ["Огрунтовка и окраска", F.paint, "м²"], ["Установка анкерных блоков", m.anchors ? sum(F.bases, (x) => x.n) : 0, "шт"], ["Монтаж металлоконструкций", F.kg / 1000, "т"], ["Сварка прогонов на монтаже", F.weldM, "м шва"], ["Бурение и бетонирование свай", F.fnd ? F.fnd.m3 : 0, "м³"]];
+      for (const [name, q, u] of w) if (q > 0) items.push(item("Работы", name, name, u === "т" ? r3(q) : r2(q), u));
+    }
+    const trucks = Math.max(1, up(F.kg / (N.truckKg * 0.75)));
+    if (ext.delivery) items.push(item("Доставка", "Доставка", "Доставка (без разгрузки)", trucks, "маш.", { note: "число машин предварительное, фермы занимают много места" }));
+    if (F.shape.span > 12) flags.push({ lvl: "warn", where: "Фермы", t: "длиннее 12 м: перевозят частями, стык на фланцах в середине" });
+    if (m.att) flags.push({ lvl: "warn", where: "Примыкание", t: "каркас опирается на существующее здание, его несущую способность проверяет конструктор. Снег у стены принят вдвое больше" });
+    if (F.shape.span > 30) flags.push({ lvl: "warn", where: "Пролёт", t: "больше 30 м: упрощённый подбор грубее, закажите расчёт КМ" });
+    const order = F.kg * (1 + N.steelWaste / 100), tons = `${ru(F.kg / 1000)} т`;
+    notes.push(`Сечения подобраны предварительно: снеговой район ${ROMAN[m.snow]}, ветровой ${ROMAN[m.wind]}, сталь ${m.steel}. Подбор не заменяет раздел КМ и расчёт конструктора.`, "Краны, стеллажи на каркасе и сейсмика не учтены.");
+    if (m.wallType === "h") notes.push("Стеновые ригели не нужны: сэндвич-панели лежат горизонтально и крепятся к колоннам.");
+    if (b.slopeUnknown && B.slopes) notes.push(`Уклон кровли принят ${ru(b.slope)} %.`);
+    if (b.stepUnknown) notes.push(`Шаг колонн принят ${ru(b.step)} м.`);
+    return { kind: "metal", items, flags, notes, B, F, view: walls, roof, mid, att: m.att, braceBay, B2: { L: b.L, W: b.W, H: b.H }, kg: F.kg, trucks, order, sum: `Масса каркаса ${tons}, это ${ru(F.perM2, 0)} кг на м² здания. К закупке с запасом ${ru(N.steelWaste)} % на раскрой: ${ru(order / 1000)} т.`,
+      key: [["Масса каркаса", tons, `с запасом ${ru(order / 1000)} т`], ["Металлоёмкость", `${ru(F.perM2, 0)} кг/м²`, `площадь ${ru(F.area)} м²`], ["До низа фермы", `${ru(F.clear)} м`, `ферма ${ru(F.shape.mid)} м`]] };
+  }
+  const ROMAN = { "1а": "Iа", 1: "I", 2: "II", 3: "III", 4: "IV", 5: "V", 6: "VI", 7: "VII", 8: "VIII" };
+
   /* Текст для сделки в Битрикс24: раскладка «длина × шт» в мм и остальные позиции количеством */
   function amount(x) {
-    return [x.pcs && x.unit !== "шт" ? `${ru(x.pcs)} шт${x.unfold ? " по 2 м" : ""}` : "", `${ru(x.qty)} ${x.unit}`].filter(Boolean).join(", ");
+    return [x.pcs && x.unit !== "шт" ? `${ru(x.pcs)} шт${x.unfold ? " по 2 м" : ""}` : "", x.steel && x.meters ? `${ru(x.meters, 1)} м` : "", `${ru(x.qty, x.unit === "т" ? 3 : 2)} ${x.unit}`].filter(Boolean).join(", ");
   }
   function layoutText(rows) {
     return rows.filter((x) => x.deal).map((x) => [x.deal, ...x.lens.map((l) => `${l.L} × ${l.n}`), `Итого: ${amount(x)}`].join("\n")).join("\n\n");
@@ -475,10 +518,10 @@
 
   function calc(st, norms) {
     const N = { ...NORMS, ...norms };
-    const r = { panel: calcPanel, sheet: calcSheet, fence: calcFence, house: calcHouse }[st.kind](st, N);
+    const r = { panel: calcPanel, sheet: calcSheet, fence: calcFence, house: calcHouse, metal: calcMetal }[st.kind](st, N);
     r.notes.push(PRELIM);
     r.items.forEach((x, i) => { x.id = `${x.group}|${x.name}`; x.i = i; });
     return r;
   }
-  return { NORMS, SHEETS, TILES, PRELIM, amount, layoutText, volumeText, calc, building, pickWidth, thicker, STEP_UP, WORKS: [["Монтаж стеновых панелей", "м²"], ["Монтаж кровельных панелей", "м²"], ["Монтаж профлиста на кровлю", "м²"], ["Монтаж профлиста на стены", "м²"], ["Монтаж кровли дома", "м²"], ["Монтаж забора", "п.м."], ["Монтаж доборных элементов", "п.м."], ["Монтаж водостока по карнизу", "п.м."]], panelProject, hipLay, gutters, fenceMark, ral, ru, up, r2 };
+  return { NORMS, SHEETS, TILES, PRELIM, amount, layoutText, volumeText, calc, building, pickWidth, thicker, STEP_UP, ROMAN, WORKS: [["Монтаж стеновых панелей", "м²"], ["Монтаж кровельных панелей", "м²"], ["Монтаж профлиста на кровлю", "м²"], ["Монтаж профлиста на стены", "м²"], ["Монтаж кровли дома", "м²"], ["Монтаж забора", "п.м."], ["Монтаж доборных элементов", "п.м."], ["Монтаж водостока по карнизу", "п.м."], ["Изготовление металлоконструкций", "т"], ["Монтаж металлоконструкций", "т"], ["Огрунтовка и окраска", "м²"], ["Установка анкерных блоков", "шт"], ["Сварка прогонов на монтаже", "м шва"], ["Бурение и бетонирование свай", "м³"]], panelProject, hipLay, gutters, fenceMark, ral, ru, up, r2 };
 });

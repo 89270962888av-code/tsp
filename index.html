@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Калькулятор СКИФ</title>
-<meta name="description" content="Расчёт склада из сэндвич-панелей, профлиста, забора и кровли дома по шагам: размеры, проёмы, материал, спецификация и предварительное КП.">
+<meta name="description" content="Расчёт склада из сэндвич-панелей, профлиста, забора и кровли дома, каркаса из металлоконструкций по шагам: размеры, проёмы, материал, ведомость объёмов.">
 <link rel="icon" href="img/logo.png">
-<link rel="stylesheet" href="css/app.css?v=3">
+<link rel="stylesheet" href="css/app.css?v=4">
 </head>
 <body>
 <header class="top">
@@ -20,6 +20,7 @@
     <button type="button" id="mNorms">Настройки</button>
   </nav>
 </header>
+<nav class="tabs" id="tabs" aria-label="Раздел калькулятора"><button type="button" data-tab="cover">Стены, кровля, забор</button><button type="button" data-tab="metal">Металлоконструкции</button></nav>
 <ol class="steps" id="steps"></ol>
 <div class="page">
   <main id="main"></main>
@@ -35,10 +36,11 @@
 <div id="toast" role="status" hidden></div>
 <input type="file" id="fileCalc" accept=".json,application/json" hidden>
 <input type="file" id="filePrice" accept=".xlsx,.xls,.csv" hidden>
-<script src="js/core-tsp.js?v=3"></script>
-<script src="js/rules.js?v=3"></script>
-<script src="js/view.js?v=3"></script>
-<script src="js/export.js?v=3"></script>
-<script src="js/app.js?v=3"></script>
+<script src="js/core-tsp.js?v=4"></script>
+<script src="js/steel.js?v=4"></script>
+<script src="js/rules.js?v=4"></script>
+<script src="js/view.js?v=4"></script>
+<script src="js/export.js?v=4"></script>
+<script src="js/app.js?v=4"></script>
 </body>
 </html>

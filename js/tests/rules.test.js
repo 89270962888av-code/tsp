@@ -101,3 +101,33 @@ test("саморезы: толщина + 40 мм на стену, + 80 мм на
   }
   eq([N.sheetReserve, N.tileReserve, N.sheetOverlap, N.tileOverlap].join(), "5,5,250,150");
 });
+/* ---------- металлоконструкции ---------- */
+const Steel = require("../steel.js");
+const metal = (b = {}, m = {}, o = ops.slice(0, 1)) => ({ kind: "metal", ops: o, ext: { delivery: true }, b: { L: 30, W: 12, H: 6, roof: "2", slope: 10, over: 0.3, step: 6, fw: 6, purlin: 1.5, rigel: 1.5, ...b }, m: { snow: 3, wind: 3, terrain: "A", wallType: "h", roofType: "panel", extra: 10, att: false, mid: false, steel: "С255", colType: "auto", purlinType: "c", bolted: true, depth: 0, rails: false, anchors: true, works: true, fnd: false, fndD: 0.4, fndH: 2, ...m } });
+test("сортамент: масса метра сходится со стандартами", () => {
+  const ref = { "20Б1": 21.3, "30Б1": 32, "40Б1": 56.6, "25Ш1": 44.1, "35Ш1": 65.3, "20К1": 41.4, "30К1": 87, "40К1": 146.6, "12П": 10.4, "16П": 14.2, "20П": 18.4, "30П": 31.8 };
+  for (const s of [...Steel.IB, ...Steel.CH]) if (ref[s.name]) near(s.kg / ref[s.name], 1, 0.015);
+});
+test("ферма: усилие в поясе близко к qL²/8h, равновесие", () => {
+  const sh = Steel.trussShape(24, 0.015, false, 1.5, 2), r = Steel.truss(sh, 20, 6, 15, 240e3);
+  near(r.maxBot / ((20 * 24 * 24) / 8 / 2), 1, 0.02);
+});
+test("фермы против ГОСТ 27579-88: масса в пределах 15 %", () => {
+  for (const [L, q, m] of [[18, 2.4, 1035], [18, 3.2, 1220], [18, 4.3, 1605], [24, 1.5, 1340], [24, 2.2, 1870], [24, 2.9, 2385], [30, 1.3, 2000], [30, 2, 3000]]) {
+    const r = Steel.truss(Steel.trussShape(L, 0.015, false, 3, 2), q * 9.81, q * 2.94, (q * 9.81) / 1.3, 240e3); near((r.kg * 1.08) / m, 1, 0.15);
+  }
+});
+test("каркас: тоннаж против данных заводов, III снеговой район", () => {
+  for (const [L, W, H, per] of [[24, 12, 4, 29.5], [30, 12, 6, 32], [48, 24, 6, 45], [60, 30, 9, 58.3], [72, 36, 10, 61]]) near(R.calc(metal({ L, W, H })).F.perM2 / per, 1, 0.26);
+});
+test("каркас: больше снег и пролёт, больше масса; ведомость сходится", () => {
+  let last = 0; for (const snow of [1, 3, 5, 8]) { const v = R.calc(metal({}, { snow })).F.kg; ok(v >= last); last = v; }
+  const r = R.calc(metal()), t = r.items.filter((x) => x.steel).reduce((s, x) => s + x.qty, 0); near(t, r.kg / 1000, 0.02);
+  eq(get(r, "Колонны крайние").pcs, 12); near(r.F.prof.reduce((s, x) => s + x.kg, 0), r.F.main, 1);
+  near(get(r, "Монтаж металлоконструкций").qty, r.kg / 1000, 0.001);
+  for (const roof of ["0", "1", "2"]) for (const m of [{}, { att: true }, { mid: true }, { wallType: "v" }, { wallType: "none" }, { colType: "t" }, { purlinType: "t" }, { steel: "С345" }, { bolted: false }]) { const q = R.calc(metal({ roof, W: 18 }, m)); ok(isFinite(q.kg) && q.F.truss && !q.flags.some((f) => f.lvl === "err"), roof + JSON.stringify(m) + JSON.stringify(q.flags)); }
+});
+test("каркас: связи не попадают в пролёт с воротами", () => {
+  const r = R.calc(metal()), g = r.view[0].openings[0], a = r.braceBay * 6000; ok(g.x1 <= a || g.x0 >= a + 6000);
+  ok(R.calc(metal({}, {}, [{ ...ops[0], n: 5 }])).flags.some((f) => f.where === "Связи"));
+});

@@ -23,8 +23,11 @@
     const body = [(d.money ? ["Наименование", "Кол-во", "Ед.", "Цена с НДС, ₽", "Сумма, ₽"] : ["Наименование", "Штук", "П.м.", "Объём", "Ед."]).map((t, i) => ({ text: t, color: "#ffffff", fillColor: RED, bold: true, alignment: i ? "right" : "left" }))];
     let g = "";
     for (const r of d.rows) {
-      if (r.group !== g) { g = r.group; body.push([{ text: g, colSpan: 5, bold: true, color: RED, fillColor: "#f8efed" }, "", "", "", ""]); }
-      body.push([{ stack: [{ text: r.name }, ...[r.sub, lensText(r.lens)].filter(Boolean).map((t) => ({ text: t, fontSize: 7.5, color: MUTE }))] }, ...(!d.money ? [r.unit !== "шт" && r.pcs ? money(r.pcs) : "", r.unit !== "п.м." && (r.unfold ? r.pcs * 2 : r.meters) ? money(r.unfold ? r.pcs * 2 : r.meters) : "", money(r.qty), r.unit].map((t) => ({ text: t, alignment: "right" })) : [{ text: money(r.qty), alignment: "right" }, { text: r.unit, alignment: "right" }, { text: r.price ? money(r.price) : "по запросу", alignment: "right", color: r.price ? "#1a1a1a" : MUTE }, { text: r.price ? money(r.sum) : "", alignment: "right" }])]);
+      // заголовок раздела стоит в одной строке таблицы с первой позицией, чтобы не оставался один внизу листа
+      const head = r.group !== g; g = r.group;
+      const cells = [{ stack: [{ text: r.name }, ...[r.sub, lensText(r.lens)].filter(Boolean).map((t) => ({ text: t, fontSize: 7.5, color: MUTE }))] }, ...(!d.money ? [r.unit !== "шт" && r.pcs ? money(r.pcs) : "", r.unit !== "п.м." && (r.unfold ? r.pcs * 2 : r.meters) ? money(r.unfold ? r.pcs * 2 : r.meters) : "", r.unit === "т" ? Number(r.qty).toLocaleString("ru-RU", { maximumFractionDigits: 3 }) : money(r.qty), r.unit].map((t) => ({ text: t, alignment: "right" })) : [{ text: money(r.qty), alignment: "right" }, { text: r.unit, alignment: "right" }, { text: r.price ? money(r.price) : "по запросу", alignment: "right", color: r.price ? "#1a1a1a" : MUTE }, { text: r.price ? money(r.sum) : "", alignment: "right" }])];
+      if (head) { cells[0].stack.unshift({ text: g, bold: true, color: RED, fontSize: 10.5, margin: [0, 7, 0, 3] }); for (const c of cells.slice(1)) c.margin = [0, 22.1, 0, 0]; }
+      body.push(cells);
     }
     const split = [];
     if (d.total && d.parts.length > 1) {
@@ -47,7 +50,7 @@
         ] },
         { stack: [{ text: d.money ? "Условия и допущения" : "Примечания", bold: true, color: RED, margin: [0, d.money ? 0 : 10, 0, 3] }, { ul: [...d.notes, ...(d.terms ? d.terms.split("\n").filter((x) => x.trim()) : [])], markerColor: RED }], unbreakable: true },
         d.manager || d.phone ? { text: [{ text: d.money ? "Ваш менеджер: " : "Менеджер: ", color: MUTE }, { text: [d.manager, d.phone].filter(Boolean).join(", "), bold: true }], margin: [0, 10, 0, 0] } : "",
-        ...(d.walls && d.walls.length ? [{ text: "Раскладка стеновых панелей", bold: true, fontSize: 14, color: RED, pageBreak: "before", margin: [0, 0, 0, 4] }, { text: "Числа на панелях: длина, мм. Раскладку перед заказом сверяем с проектом.", color: MUTE, margin: [0, 0, 0, 8] }, ...d.walls.map((w) => ({ stack: [{ text: w.title, bold: true, margin: [0, 0, 0, 3] }, { svg: w.svg, fit: [515, 158] }], unbreakable: true, margin: [0, 0, 0, 10] }))] : []),
+        ...(d.walls && d.walls.length ? [{ text: d.metal ? "Схемы каркаса" : "Раскладка стеновых панелей", bold: true, fontSize: 14, color: RED, pageBreak: "before", margin: [0, 0, 0, 4] }, { text: d.metal ? "Предварительный подбор сечений, не заменяет раздел КМ." : "Числа на панелях: длина, мм. Раскладку перед заказом сверяем с проектом.", color: MUTE, margin: [0, 0, 0, 8] }, ...d.walls.map((w) => ({ stack: [{ text: w.title, bold: true, margin: [0, 0, 0, 3] }, { svg: w.svg, fit: [515, d.metal ? 330 : 158] }], unbreakable: true, margin: [0, 0, 0, 10] }))] : []),
       ],
     };
     const blob = await new Promise((ok, no) => { try { root.pdfMake.createPdf(doc).getBlob(ok); } catch (e) { no(e); } });
@@ -65,6 +68,11 @@
     const S = !d.money ? [["Объёмы", [["Объект", d.title], ["Клиент", d.client || ""], ["Менеджер", [d.manager, d.phone].filter(Boolean).join(", ")], ["Дата", d.date], ...d.facts.map((t) => ["", t]), [], ["Раздел", "Наименование", "Характеристики", "Штук", "П.м.", "Объём", "Ед."], ...d.rows.map((x) => [x.group, x.name, x.note || "", x.unit === "шт" ? "" : x.pcs ?? "", x.unfold ? x.pcs * 2 : x.meters ?? "", x.qty, x.unit]), [], ...[...d.notes, ...(d.terms || "").split("\n").filter((t) => t.trim())].map((t) => ["Примечание", t])], [24, 52, 48, 9, 10, 11, 8]]] : [["Спецификация", [["Объект", d.title], ["Клиент", d.client || ""], ["Дата", d.date], [], ["Раздел", "Наименование", "Характеристики", "Шт", "П.м.", "Кол-во", "Ед.", "Цена с НДС, ₽", "Сумма, ₽"], ...d.rows.map((x) => [x.group, x.name, x.note || "", x.pcs ?? "", x.len ?? x.meters ?? "", x.qty, x.unit, x.price || "", x.price ? n(x.sum) : ""]), [], ...(d.off ? [["", "", "", "", "", "", "", `Скидка на материалы ${d.disc} %`, -n(d.off)]] : []), ["", "", "", "", "", "", "", "Итого с НДС", n(d.total)], [], ...d.notes.map((t) => [t])], [24, 48, 48, 8, 9, 10, 7, 12, 14]]];
     const L = d.rows.filter((x) => x.lens).flatMap((x) => x.lens.map((l) => [x.name, l.L, l.n, n((l.L * l.n) / 1000)]));
     if (L.length) S.push(["Длины", [["Материал", "Длина, мм", "Шт", "П.м."], ...L], [52, 12, 8, 10]]);
+    if (r.F) {
+      const f = r.F, t = (x) => Math.round(x) / 1000;
+      S.push(["Металл по профилям", [["Профиль", "Метров", "Тонн", "Тонн с запасом на раскрой"], ...f.prof.map((x) => [x.name, n(x.m), t(x.kg), t((x.kg * r.order) / r.kg)])], [30, 12, 12, 26]]);
+      S.push(["Базы и нагрузки", [["Предварительно, на одну опору. Фундамент проверяет проектировщик."], ["Опора", "Штук", "Вниз, т", "Момент, т·м", "Сдвиг, т", "Плита, мм", "Анкеры"], ...f.bases.map((x) => [x.name, x.n, n(x.N / 9.81), n(x.M / 9.81), n(x.V / 9.81), `${Math.round(x.a * 1000)}×${Math.round(x.b * 1000)}×${x.pt}`, `${x.bolts} М${x.d}`])], [30, 8, 11, 13, 11, 16, 12]]);
+    }
     const EARLY = "Предварительно: пачки формируют под каждый заказ, число пачек и машин подтверждает снабжение.";
     if (r.core) {
       const c = r.core;
