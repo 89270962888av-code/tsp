@@ -12,7 +12,7 @@
   const NORMS = {
     foam: 20, wallReserve: 0, wallCheck: 4, roofReserve: 0, roofOverlap: 200,
     sheetReserve: 5, sheetOverlap: 250, tileReserve: 5, tileOverlap: 150,
-    doborReserve: 10, fixReserve: 10, scrWall: 2, scrRoof: 3, scrDobor: 5, scrLen: "mp",
+    doborReserve: 10, fixReserve: 10, scrWall: 2, scrRoof: 3, scrDobor: 5, scrWallAdd: 40, scrRoofAdd: 80,
     scrHouse: 8, sealTube: 17.5, pipeArea: 94, truckKg: 20000,
   };
 
@@ -37,8 +37,6 @@
     "Ламонтерра": { full: 1.19, work: 1.1, wave: 0.55 / 3, maxL: 8.2, banned: true },
     "Монкатта": { full: 1.18, work: 1.12, wave: 0.56 / 3, maxL: 8.2, banned: true },
   };
-  // длина самореза по справочнику СКИФ: толщина + прогон + 15 мм
-  const SCREW_MAT = { 50: 70, 80: 100, 100: 120, 120: 140, 150: 170, 200: 220 };
   // снегозадержатели СЗТ-150: наибольшая длина ската на ряд, м, по снеговым районам I–V
   const SNOW = [[18, [18.3, 9, 6, 4.5, 3.6]], [23, [14.4, 7.2, 4.8, 3.6, 2.7]], [27, [12.3, 6, 3.9, 3, 2.4]], [33, [10.2, 5.1, 3.3, 2.4, 0]], [38, [9, 4.5, 3, 0, 0]], [45, [7.8, 3.9, 2.4, 0, 0]]];
   // развёртки доборных, м: для сэндвич-панелей и профлиста типовые сечения, для дома сумма полок без подгибов
@@ -149,6 +147,9 @@
     const P = Core.clone(Core.DEFAULTS);
     Object.assign(P.panel, { thickness: t, width, core: pan.core === "ПИР" ? "PIR" : pan.core, outer: pan.outer, inner: pan.inner, orient: pan.orient, metal: +pan.metal || 0.5, maxL: 12000, gap: N.foam, gapEach: true, partThickness: t, spanWarn: 6500 });
     Object.assign(P.roof, { thickness: +pan.rt, width: 1000, outer: pan.router || pan.outer, inner: pan.inner, overlap: N.roofOverlap, eave: 0, maxL: 12000, minDeg: 2.8 });
+    // Длина самореза: толщина панели + 40 мм на стену, + 80 мм на кровлю (крепим в гребень волны)
+    const longer = (add) => Object.fromEntries(STEP_UP.map((x) => [x, x + add]));
+    P.screws = { ...P.screws, "Z-LOCK": longer(N.scrWallAdd), roof: longer(N.scrRoofAdd) };
     const L = Math.round(b.L * 1000), W = Math.round(b.W * 1000), H = Math.round(b.H * 1000), rise = Math.round(B.rise * 1000);
     // Угол: от середины колонны + половина колонны + толщина панели, от края колонны + толщина панели.
     // Продольные стены закрывают угол, торцевые упираются в них и толщину не получают.
@@ -221,9 +222,9 @@
       items.push(...dobor(D, N));
     }
     if (ext.fix) {
-      const size = (kind, t) => { const tab = kind === "roof" ? P.screws.roof : P.screws["Z-LOCK"], k = (o) => o[Object.keys(o).map(Number).sort((x, y) => x - y).find((x) => x >= t) ?? 250]; return N.scrLen === "mat" ? `5,5×${SCREW_MAT[t] || +t + 20}` : `5,5/6,3×${k(tab)}`; };
-      items.push(screws("Саморез для стеновых панелей", size("wall", +pan.t), wallArea * N.scrWall, N, 100, `${N.scrWall} шт/м²`));
-      if (core.roof) items.push(screws("Саморез для кровельных панелей", size("roof", +pan.rt), roofArea * N.scrRoof, N, 100, `${N.scrRoof} шт/м²`));
+      const size = (kind) => `5,5/6,3×${kind === "roof" ? P.screws.roof[pan.rt] : P.screws["Z-LOCK"][pan.t]}`;
+      items.push(screws("Саморез для стеновых панелей", size("wall"), wallArea * N.scrWall, N, 100, `${N.scrWall} шт/м², толщина + ${ru(N.scrWallAdd)} мм`));
+      if (core.roof) items.push(screws("Саморез для кровельных панелей", size("roof"), roofArea * N.scrRoof, N, 100, `${N.scrRoof} шт/м², в гребень, толщина + ${ru(N.scrRoofAdd)} мм`));
       if (ext.dobor) items.push(screws("Саморез для доборных элементов", "4,8×19", sum(D, (d) => d.len) * N.scrDobor, N, 250, `${N.scrDobor} шт/п.м.`));
       if (core.roof) {
         const tape = ((B.two ? B.len : 0) + B.len * B.slopes) * (1 + N.fixReserve / 100);
@@ -479,5 +480,5 @@
     r.items.forEach((x, i) => { x.id = `${x.group}|${x.name}`; x.i = i; });
     return r;
   }
-  return { NORMS, SHEETS, TILES, PRELIM, amount, layoutText, volumeText, calc, building, pickWidth, thicker, WORKS: [["Монтаж стеновых панелей", "м²"], ["Монтаж кровельных панелей", "м²"], ["Монтаж профлиста на кровлю", "м²"], ["Монтаж профлиста на стены", "м²"], ["Монтаж кровли дома", "м²"], ["Монтаж забора", "п.м."], ["Монтаж доборных элементов", "п.м."], ["Монтаж водостока по карнизу", "п.м."]], panelProject, hipLay, gutters, fenceMark, ral, ru, up, r2 };
+  return { NORMS, SHEETS, TILES, PRELIM, amount, layoutText, volumeText, calc, building, pickWidth, thicker, STEP_UP, WORKS: [["Монтаж стеновых панелей", "м²"], ["Монтаж кровельных панелей", "м²"], ["Монтаж профлиста на кровлю", "м²"], ["Монтаж профлиста на стены", "м²"], ["Монтаж кровли дома", "м²"], ["Монтаж забора", "п.м."], ["Монтаж доборных элементов", "п.м."], ["Монтаж водостока по карнизу", "п.м."]], panelProject, hipLay, gutters, fenceMark, ral, ru, up, r2 };
 });

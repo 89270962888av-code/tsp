@@ -93,3 +93,11 @@ test("текст раскладки для Битрикс24", () => {
   for (const x of r.items) ok(all.includes(x.deal || x.name), x.name); ok(!all.includes("₽"));
   for (const k of [sheet("Н-75"), fence(), house({ mark: "Монтерроса" })]) ok(R.layoutText(R.calc(k).items).includes(" × "));
 });
+test("саморезы: толщина + 40 мм на стену, + 80 мм на кровлю", () => {
+  for (const [t, rt] of [[50, 80], [100, 120], [150, 200], [200, 250]]) {
+    const s = store(); s.pan = { ...s.pan, t, rt }; const r = R.calc(s);
+    ok(get(r, "Саморез для стеновых").name.endsWith(`×${t + 40}`)); ok(get(r, "Саморез для кровельных").name.endsWith(`×${rt + 80}`));
+    ok(r.core.fx.some((x) => /сэндвич/.test(x.name) && JSON.stringify(x).includes(`×${rt + 80}`)), "ядро");
+  }
+  eq([N.sheetReserve, N.tileReserve, N.sheetOverlap, N.tileOverlap].join(), "5,5,250,150");
+});
