@@ -131,3 +131,8 @@ test("каркас: связи не попадают в пролёт с воро
   const r = R.calc(metal()), g = r.view[0].openings[0], a = r.braceBay * 6000; ok(g.x1 <= a || g.x0 >= a + 6000);
   ok(R.calc(metal({}, {}, [{ ...ops[0], n: 5 }])).flags.some((f) => f.where === "Связи"));
 });
+test("каркас: гнутые прогоны подбираются и легче горячекатаных", () => {
+  const S = require("../steel.js"), b = S.BC.find((s) => s.name === "140×60×5"); near(b.kg, 9.5, 0.1);
+  const kg = (t) => { const r = R.calc(metal({}, { purlinType: t })), x = r.F.parts.find((p) => p.id === "purlin"); ok(x); return x.kg; };
+  ok(kg("b") < kg("c"));
+});
