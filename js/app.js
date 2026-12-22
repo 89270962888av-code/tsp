@@ -6,7 +6,7 @@
   const { ru } = Rules, clone = (o) => JSON.parse(JSON.stringify(o));
   const num = (v) => { const n = parseFloat(String(v).replace(/[\s\u00a0]/g, "").replace(",", ".")); return isFinite(n) ? n : 0; };
   const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* хранилище закрыто: расчёт работает без него */ } } };
-  const K = { calc: "skif-calc-v1", norms: "skif-calc-norms", price: "skif-calc-prices", me: "skif-calc-manager" };
+  const K = { calc: "skif-calc-v1", norms: "skif-calc-norms", price: "skif-calc-prices", me: "skif-calc-manager", money: "skif-calc-money" };
 
   const START = {
     v: 1, kind: "panel", step: 0, name: "", client: "", disc: 0, prices: {}, custom: [], terms: "",
@@ -19,7 +19,7 @@
     ext: { dobor: true, fix: true, delivery: true, frame: true, gutter: true, snow: true, mount: false },
   };
   const merge = (a, b) => { for (const k in b) a[k] = b[k] && typeof b[k] === "object" && !Array.isArray(b[k]) ? merge(a[k] && typeof a[k] === "object" ? a[k] : {}, b[k]) : b[k]; return a; };
-  let st = merge(clone(START), store.get(K.calc, {})), norms = { ...Rules.NORMS, ...store.get(K.norms, {}) }, priceBook = store.get(K.price, {}), me = store.get(K.me, { name: "", phone: "" });
+  let st = merge(clone(START), store.get(K.calc, {})), norms = { ...Rules.NORMS, ...store.get(K.norms, {}) }, priceBook = store.get(K.price, {}), me = store.get(K.me, { name: "", phone: "" }), money = store.get(K.money, false); // money: цены и КП, включаются в «Настройках»
   let R = null, yaw = -0.55, timer = 0;
 
   const get = (p) => p.split(".").reduce((o, k) => o?.[k], st);
@@ -35,7 +35,7 @@
 
   /* ---------- шаги ---------- */
   const KINDS = { panel: ["Склад из сэндвич-панелей", "стены и кровля, раскладка, машины"], sheet: ["Профлист на здание", "кровля и стены каркаса"], fence: ["Забор из профлиста", "листы, столбы и лаги"], house: ["Кровля дома", "МП-20 или металлочерепица, водосток"] };
-  const STEPS = () => ["Что считаем", "Размеры", { fence: "Ворота", house: "Трубы" }[st.kind] || "Проёмы", "Материал", "Комплект", "Итог и КП"];
+  const STEPS = () => ["Что считаем", "Размеры", { fence: "Ворота", house: "Трубы" }[st.kind] || "Проёмы", "Материал", "Комплект", money ? "Итог и КП" : "Объёмы"];
   const DEMO = { panel: {}, sheet: { sh: { ...START.sh, wallOn: true, color: "5005" } }, fence: {}, house: {} };
   const icon = (k) => { const s = merge(clone(START), { kind: k, ...DEMO[k] }); try { return View.view3d(s, Rules.calc(s, norms)).replace(/<text.*?<\/text>/g, "").replace(/ role="img" aria-label="[^"]*"/, ' aria-hidden="true"'); } catch (e) { return ""; } };
   let icons;
@@ -60,8 +60,8 @@
       return `<h2>Размеры здания</h2><p class="lead">Возьмите из чертежей АР и КМ или спросите у клиента.</p>
         <div class="f">${field("b.L", "Длина", "м")}${field("b.W", "Ширина", "м")}${field("b.H", "Высота стен", "м")}</div>
         <h3>Крыша</h3>${chips("b.roof", [["2", "Двускатная"], ["1", "Односкатная"], ["0", "Плоская"]])}
-        ${st.b.roof !== "0" ? `<div class="f" style="margin-top:16px">${field("b.slope", "Уклон", "%", `подъём ${ru(st.b.W / (st.b.roof === "2" ? 2 : 1) * st.b.slope / 100)} м`)}${field("b.over", "Свес", "м", "обычно 0,3–0,5 м")}</div>${check("b.slopeUnknown", `Клиент не знает уклон, взять ${p ? 10 : 20} % и написать это в КП`)}` : `<p class="hint">Кровельные ${p ? "панели" : "листы"} не считаем, на стены добавим крышку парапета${p ? "" : " вручную"}.</p>`}
-        <h3>Каркас</h3><div class="f">${field("b.step", "Шаг колонн", "м", p ? "длина панели = шаг колонн минус 2 см" : "")}${p ? "" : field("b.purlin", "Шаг прогонов", "м") + field("b.rigel", "Шаг ригелей", "м")}</div>${p ? check("b.stepUnknown", "Клиент не знает шаг, взять 6 м и написать это в КП") : ""}
+        ${st.b.roof !== "0" ? `<div class="f" style="margin-top:16px">${field("b.slope", "Уклон", "%", `подъём ${ru(st.b.W / (st.b.roof === "2" ? 2 : 1) * st.b.slope / 100)} м`)}${field("b.over", "Свес", "м", "обычно 0,3–0,5 м")}</div>${check("b.slopeUnknown", `Клиент не знает уклон, взять ${p ? 10 : 20} % и указать это в примечаниях`)}` : `<p class="hint">Кровельные ${p ? "панели" : "листы"} не считаем, на стены добавим крышку парапета${p ? "" : " вручную"}.</p>`}
+        <h3>Каркас</h3><div class="f">${field("b.step", "Шаг колонн", "м", p ? "длина панели = шаг колонн минус 2 см" : "")}${p ? "" : field("b.purlin", "Шаг прогонов", "м") + field("b.rigel", "Шаг ригелей", "м")}</div>${p ? check("b.stepUnknown", "Клиент не знает шаг, взять 6 м и указать это в примечаниях") : ""}
         ${p ? `<h3>Откуда взяты длина и ширина?</h3>${chips("b.from", [["axis", "По осям, от середины колонн"], ["edge", "По наружному краю колонн"]])}
         <p class="hint">${st.b.from === "axis" ? "На угол добавим половину колонны и толщину панели." : "На угол добавим толщину панели."}</p>
         <details><summary>Дополнительно</summary><div class="f">${st.b.from === "axis" ? field("b.col", "Ширина колонны", "мм") : ""}${field("b.fw", "Шаг стоек на торцах", "м")}${field("b.purlin", "Шаг прогонов", "м")}</div></details>` : ""}`;
@@ -82,7 +82,7 @@
         <h3>Что будет внутри?</h3>${chips("pan.use", [["cold", "Холодный склад"], ["warm", "Тёплый склад или цех"], ["food", "Пищевое производство"], ["plus", "Камера 0…+5 °C"], ["minus", "Камера −18 °C"]])}
         ${st.pan.use ? `<p class="note">${USES[st.pan.use].why}</p>` : ""}
         <h3>Утеплитель</h3>${chips("pan.core", [["МВ", "Минвата"], ["ПИР", "ПИР"], ["ППС", "Пенополистирол"]])}
-        ${st.pan.core === "МВ" ? "" : check("pan.fireUnknown", "Пожарные требования неизвестны, написать это в КП")}
+        ${st.pan.core === "МВ" ? "" : check("pan.fireUnknown", "Пожарные требования неизвестны, указать это в примечаниях")}
         <h3>Толщина стен, мм</h3>${chips("pan.t", [50, 80, 100, 120, 150, 200])}
         ${st.b.roof !== "0" ? `<h3>Толщина кровли, мм</h3>${check("pan.roofOn", "Кровля тоже из сэндвич-панелей")}${st.pan.roofOn ? chips("pan.rt", [80, 100, 120, 150, 200, 250]) + `<p class="hint">Обычно на ступень толще стен. Кровельные панели всегда шириной 1000 мм.</p>` : ""}` : ""}
         <h3>Ширина стеновой панели</h3>${chips("pan.width", [["auto", `Подобрать (${w.best})`], ["1000", "1000"], ["1190", "1190"]])}
@@ -111,9 +111,10 @@
         ${row("fix", "Крепёж и уплотнение", `запас ${ru(norms.fixReserve)} %, до целой упаковки`)}
         ${st.kind === "house" ? row("gutter", "Водосток 125/90", "желоба, трубы и крепления") + row("snow", "Снегозадержатели", "число рядов зависит от снегового района") + (st.ext.snow ? `<h3>Снеговой район</h3>${chips("h.snow", [[1, "I"], [2, "II"], [3, "III"], [4, "IV"], [5, "V"]])}` : "") : ""}
         ${row("delivery", "Доставка", st.kind === "panel" ? "машины по пачкам, без разгрузки" : "машины по массе листа, без разгрузки")}
-        ${row("mount", "Монтаж", "отдельными строками, объём посчитаем, цену впишете вы")}`;
+        ${row("mount", "Монтаж", money ? "отдельными строками, объём посчитаем, цену впишете вы" : "объём работ отдельными строками")}`;
     },
     kp() {
+      if (!money) return volumes();
       const d = rows(), show = (r, i) => `<tr><td>${r.own != null ? `<input class="ed" data-own="${r.own}" data-k="name" aria-label="Название" value="${esc(r.name)}">` : esc(r.name)}<small>${esc([r.pcs ? `${ru(r.pcs)} шт` : "", r.len ? `${ru(r.len, 1)} п.м.` : "", r.calc ? `расчёт ${ru(r.calc)} шт` : "", r.note].filter(Boolean).join(" · "))}</small>${r.lens ? `<details style="margin:0;border:0;padding:0"><summary style="font-size:14px;min-height:32px">Длины</summary><small>${r.lens.map((l) => `${ru(l.L)} мм × ${l.n}`).join(", ")}</small></details>` : ""}${r.own != null ? `<button type="button" class="link" data-del="custom.${r.own}">Убрать</button>` : ""}</td>
         <td class="n">${r.own != null ? `<input class="p" style="width:70px" data-own="${r.own}" data-k="qty" inputmode="decimal" aria-label="Количество" value="${ru(r.qty)}">` : ru(r.qty)} ${esc(r.unit)}</td>
         <td class="n"><input class="p" ${r.own != null ? `data-own="${r.own}" data-k="price"` : `data-price="${esc(r.key)}"`} inputmode="decimal" placeholder="цена, ₽" aria-label="Цена за ${esc(r.unit)}: ${esc(r.name)}" value="${r.price ? ru(r.price) : ""}"></td><td class="n" data-sum="${i}">${r.price ? ru(r.sum) + " ₽" : ""}</td></tr>`;
@@ -130,11 +131,34 @@
         <label class="fld" style="margin-top:16px">Условия, каждое с новой строки<textarea data-t="terms" placeholder="Например: оплата 50 / 50, срок от 15 рабочих дней">${esc(st.terms)}</textarea></label>
         <div class="note"><b>В КП попадут допущения:</b><ul style="margin:6px 0 0;padding-left:20px">${R.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul></div>
         <div class="acts"><button type="button" class="red" data-do="pdf">Скачать КП в PDF</button><button type="button" data-do="xls">Скачать Excel</button><button type="button" data-do="keep">Запомнить цены в прайс</button></div>
-        ${R.core ? `<h3>Раскладка стен</h3>${c ? `<p class="hint">По раскладке ${ru(c.layout, 1)} м², по площади с запасом ${ru(norms.wallCheck)} % ${ru(c.area, 1)} м², расхождение ${ru(Math.abs(c.diff), 1)} %.</p>` : ""}${R.core.walls.map((w) => `<figure class="wall"><figcaption>${esc(w.title)}</figcaption><div class="scroll">${View.wall2d(w)}</div></figure>`).join("")}
-        <h3>Пачки и машины, предварительно</h3><p class="hint">Пачки формируют под каждый заказ отдельно, поэтому их число и число машин подтверждает снабжение.</p><div class="scroll"><table class="plain"><tr><th>Машина</th><th>Пачки</th><th>Масса</th><th>Занято по длине</th></tr>${R.core.trucks.map((t) => `<tr><td>${t.no}</td><td>${t.packs.map((p) => p.id).join(", ")}</td><td>${ru(t.kg / 1000, 1)} т</td><td>${ru(t.fillL * 100, 0)} %</td></tr>`).join("")}</table></div>
-        <div class="acts"><button type="button" data-do="pro">Открыть в подробном режиме</button></div><p class="hint">Там можно двигать проёмы и стойки, добавить перегородки, посмотреть загрузку машин. Доборка и крепёж в нём считаются по каталогу «Металл Профиль», поэтому числа по ним отличаются.</p>` : ""}`;
+        ${layoutBlock()}`;
     },
   };
+  const layoutBlock = () => { const c = R.check; return R.core ? `<h3>Раскладка стен</h3>${c ? `<p class="hint">По раскладке ${ru(c.layout, 1)} м², по площади с запасом ${ru(norms.wallCheck)} % ${ru(c.area, 1)} м², расхождение ${ru(Math.abs(c.diff), 1)} %.</p>` : ""}${R.core.walls.map((w) => `<figure class="wall"><figcaption>${esc(w.title)}</figcaption><div class="scroll">${View.wall2d(w)}</div></figure>`).join("")}
+        <h3>Пачки и машины, предварительно</h3><p class="hint">Пачки формируют под каждый заказ отдельно, поэтому их число и число машин подтверждает снабжение.</p><div class="scroll"><table class="plain"><tr><th>Машина</th><th>Пачки</th><th>Масса</th><th>Занято по длине</th></tr>${R.core.trucks.map((t) => `<tr><td>${t.no}</td><td>${t.packs.map((p) => p.id).join(", ")}</td><td>${ru(t.kg / 1000, 1)} т</td><td>${ru(t.fillL * 100, 0)} %</td></tr>`).join("")}</table></div>
+        <div class="acts"><button type="button" data-do="pro">Открыть в подробном режиме</button></div><p class="hint">Там можно двигать проёмы и стойки, добавить перегородки, посмотреть загрузку машин. Доборка и крепёж в нём считаются по каталогу «Металл Профиль», поэтому числа по ним отличаются.</p>` : ""; };
+  /* Последний шаг без цен: ведомость объёмов, цены проставляет снабжение в Битрикс24 */
+  function volumes() {
+    const d = rows(); let g = "", body = "";
+    for (const r of d.rows) {
+      if (r.group !== g) { g = r.group; body += `<tr class="g"><td colspan="3">${esc(g)}</td></tr>`; }
+      const own = r.own != null, note = [r.unit === "шт" || own ? "" : r.meters ? `${ru(r.meters, 1)} п.м.` : "", r.calc ? `расчёт ${ru(r.calc)} шт` : "", r.note].filter(Boolean).join(" · ");
+      body += `<tr><td>${own ? `<input class="ed" data-own="${r.own}" data-k="name" aria-label="Название" value="${esc(r.name)}"><button type="button" class="link" data-del="custom.${r.own}">Убрать</button>` : esc(r.name)}${note ? `<small>${esc(note)}</small>` : ""}${r.lens ? `<small class="lens">${r.lens.map((l) => `<span>${ru(l.L)} × ${l.n}</span>`).join("")}</small>` : ""}</td>
+        <td class="n">${r.pcs && r.unit !== "шт" ? `${ru(r.pcs)} шт${r.unfold ? "<small>по 2 м</small>" : ""}` : ""}</td><td class="n">${own ? `<input class="p" style="width:70px" data-own="${r.own}" data-k="qty" inputmode="decimal" aria-label="Количество" value="${ru(r.qty)}">` : ru(r.qty)} ${esc(r.unit)}</td></tr>`;
+    }
+    return `<h2>Объёмы</h2><p class="lead">Передайте ведомость снабжению, цены оно проставит в Битрикс24. Длины указаны в миллиметрах: длина × штук.</p>
+      <table class="kp vol"><thead><tr><th>Позиция</th><th class="n">Штук</th><th class="n">Объём</th></tr></thead><tbody>${body}</tbody></table>
+      <button type="button" class="link" data-add="row">+ Своя строка: разгрузка, проект, другое</button>
+      <h3>Для ведомости</h3><div class="f"><label class="fld">Объект<input class="txt" data-t="name" value="${esc(st.name)}" placeholder="${esc(title())}"></label><label class="fld">Клиент<input class="txt" data-t="client" value="${esc(st.client)}"></label><label class="fld">Менеджер<input class="txt" data-me="name" value="${esc(me.name)}" autocomplete="name"></label><label class="fld">Телефон менеджера<input class="txt" data-me="phone" value="${esc(me.phone)}" inputmode="tel" autocomplete="tel"></label></div>
+      <label class="fld" style="margin-top:16px">Примечание для снабжения<textarea data-t="terms" placeholder="Например: нужна доставка в Энгельс, срок до 1 марта">${esc(st.terms)}</textarea></label>
+      <div class="note"><b>В ведомость попадут примечания:</b><ul style="margin:6px 0 0;padding-left:20px">${volNotes().map((n) => `<li>${esc(n)}</li>`).join("")}</ul></div>
+      <div class="acts"><button type="button" class="red" data-do="xls">Скачать Excel</button><button type="button" data-do="pdf">Скачать PDF</button></div>
+      <h3>Текст для Битрикс24</h3><p class="hint">Раскладка записана так же, как во вкладке «Раскладка»: товар, цвета, «длина × шт».</p>
+      <pre class="deal" id="deal" tabindex="0"></pre>
+      <div class="acts"><button type="button" class="red" data-do="copyLay">Скопировать раскладку</button><button type="button" data-do="copyAll">Скопировать всё</button></div>
+      ${layoutBlock()}`;
+  }
+  const volNotes = () => [...R.notes.filter((n) => n !== Rules.PRELIM), ...(R.items.some((x) => x.unfold) ? ["Площадь доборных посчитана по типовым развёрткам, уточните её по чертежам."] : []), "Объёмы предварительные, перед заказом сверьте их с проектом."];
   const PAGE = ["kind", "size", "open", "mat", "ext", "kp"];
   const USES = {
     cold: { core: "ППС", t: 80, rt: 100, why: "Холодный склад: ППС 80 на стены и 100 на кровлю, если это разрешает проект. Если пожарные требования строгие, берите минвату." },
@@ -159,12 +183,12 @@
     return p;
   }
   function rows() {
-    const list = R.items.filter((x) => x.qty > 0).map((x) => ({ ...x, price: priceOf(x) }));
-    st.custom.forEach((c, i) => list.push({ group: "Дополнительно", key: "", name: c.name, qty: c.qty, unit: c.unit, price: c.price, own: i }));
+    const list = R.items.filter((x) => x.qty > 0).map((x) => ({ ...x, price: money ? priceOf(x) : 0 }));
+    st.custom.forEach((c, i) => list.push({ group: "Дополнительно", key: "", name: c.name, qty: c.qty, unit: c.unit, price: money ? c.price : 0, own: i }));
     for (const r of list) r.sum = Math.round(r.price * r.qty * 100) / 100;
     const cents = (x) => Math.round(x * 100) / 100, parts = [], own = ["Работы", "Доставка", "Дополнительно"];
     for (const r of list) { let p = parts.find((x) => x.name === r.group); if (!p) parts.push((p = { name: r.group, sum: 0, missing: 0 })); p.sum = cents(p.sum + r.sum); if (!r.price) p.missing++; }
-    const goods = parts.filter((p) => !own.includes(p.name)).reduce((s, p) => s + p.sum, 0), disc = Math.min(100, st.disc || 0), off = cents((goods * disc) / 100);
+    const goods = parts.filter((p) => !own.includes(p.name)).reduce((s, p) => s + p.sum, 0), disc = money ? Math.min(100, st.disc || 0) : 0, off = cents((goods * disc) / 100);
     return { rows: list, parts, disc, off, total: cents(parts.reduce((s, p) => s + p.sum, 0) - off), missing: list.filter((r) => !r.price).length };
   }
   const title = () => { const { b, f, h } = st; return st.name || { panel: `Склад ${ru(b.L)} × ${ru(b.W)} × ${ru(b.H)} м`, sheet: `Профлист на здание ${ru(b.L)} × ${ru(b.W)} × ${ru(b.H)} м`, fence: `Забор ${ru(f.len)} м, высота ${ru(f.h)} м`, house: `Кровля дома ${ru(h.L)} × ${ru(h.W)} м` }[st.kind]; };
@@ -197,6 +221,7 @@
     $("#barSum").innerHTML = d.total ? `<b>${ru(d.total, 0)} ₽</b><br>${d.missing ? `без цены: ${d.missing}` : "предварительно, с НДС"}` : `<b>${R.key[0][1]}</b><br>${R.key[0][0].toLowerCase()}, ${R.key[0][2]}`;
     const split = d.total ? d.parts.map((p) => `<div><span>${esc(p.name)}</span><span>${p.sum ? ru(p.sum, 0) + " ₽" + (p.missing ? " + по запросу" : "") : "по запросу"}</span></div>`).join("") + (d.off ? `<div><span>Скидка на материалы ${ru(d.disc)} %</span><span>−${ru(d.off, 0)} ₽</span></div>` : "") : "";
     $("#sum").innerHTML = split && st.step !== 5 ? `${split}<div class="all"><span>Предварительно с НДС</span><span>${ru(d.total, 0)} ₽</span></div>` : ""; if ($("#split")) $("#split").innerHTML = split;
+    if ($("#deal")) $("#deal").textContent = Rules.volumeText(pack());
     const t = $("#total"); if (t) t.innerHTML = `<div>Предварительный итог${d.total ? " с НДС" : ""}${d.missing ? `<br><span>без цены позиций: ${d.missing}</span>` : ""}</div><b>${d.total ? ru(d.total) + " ₽" : "нет цен"}</b>`;
     if (t) $$("[data-sum]").forEach((c) => { const r = d.rows[c.dataset.sum]; c.textContent = r && r.price ? ru(r.sum) + " ₽" : ""; });
   }
@@ -206,7 +231,8 @@
     recalc();
     $("#steps").innerHTML = STEPS().map((t, i) => `<li><button type="button" data-step="${i}" class="${i < st.step ? "done" : ""}" ${i === st.step ? 'aria-current="step"' : ""}><b>${i + 1}</b>${t}</button></li>`).join("");
     const p = PAGE[st.step];
-    $("#main").innerHTML = p === "kp" && !R ? `<h2>Итог и КП</h2><p class="note">Сначала исправьте размеры: ${esc(problems().join(" "))}</p>` : pages[p]();
+    $("#mPrice").hidden = !money;
+    $("#main").innerHTML = p === "kp" && !R ? `<h2>${STEPS()[5]}</h2><p class="note">Сначала исправьте размеры: ${esc(problems().join(" "))}</p>` : pages[p]();
     if (R) side(); // у шага «Итог» есть свои суммы
     $("#back").disabled = !st.step; $("#next").hidden = st.step === 5;
     if (keep) { scrollTo(0, y); if (act) document.getElementById(act)?.focus({ preventScroll: true }); }
@@ -272,11 +298,20 @@
 
   /* ---------- выгрузка ---------- */
   const fileName = (what, ext) => `${what} ${title()}`.replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 90) + "." + ext;
-  const pack = () => { const d = rows(); return { ...d, rows: d.rows.map((r) => ({ ...r, sub: [r.pcs ? `${ru(r.pcs)} шт` : "", r.len ? `${ru(r.len, 1)} п.м.` : "", r.group.startsWith("Крепёж") ? "" : r.note].filter(Boolean).join(", ") })), title: title(), client: st.client, manager: me.name, phone: me.phone, date: new Date().toLocaleDateString("ru-RU"), facts: facts(), notes: R.notes, terms: st.terms, scheme: View.view3d(st, R, yaw, true), walls: R.core ? R.core.walls.map((w) => ({ title: w.title, svg: View.wall2d(w, true) })) : [] }; };
+  const pack = () => { const d = rows(); return { ...d, rows: d.rows.map((r) => ({ ...r, sub: !money ? (r.group.startsWith("Крепёж") ? "" : r.note) : [r.pcs ? `${ru(r.pcs)} шт` : "", r.len ? `${ru(r.len, 1)} п.м.` : "", r.group.startsWith("Крепёж") ? "" : r.note].filter(Boolean).join(", ") })), title: title(), client: st.client, manager: me.name, phone: me.phone, date: new Date().toLocaleDateString("ru-RU"), facts: facts(), money, notes: money ? R.notes : volNotes(), terms: st.terms, scheme: View.view3d(st, R, yaw, true), walls: R.core ? R.core.walls.map((w) => ({ title: w.title, svg: View.wall2d(w, true) })) : [] }; };
   const busy = async (b, f) => { b.disabled = true; try { await f(); } catch (e) { if (e?.code !== "declined") { console.error(e); toast("Файл не получился. Обновите страницу и попробуйте ещё раз."); } } b.disabled = false; };
+  async function copy(text, done) {
+    try { await navigator.clipboard.writeText(text); } catch (e) {
+      const t = document.createElement("textarea"); t.value = text; t.style.cssText = "position:fixed;opacity:0"; document.body.append(t); t.select();
+      const ok = document.execCommand("copy"); t.remove(); if (!ok) return toast("Браузер не дал скопировать. Выделите текст и скопируйте вручную.");
+    }
+    toast(done);
+  }
   const act = {
-    pdf: (b) => busy(b, () => Export.kpPdf(pack(), fileName("КП СКИФ", "pdf"))),
-    xls: (b) => busy(b, () => Export.specBook(pack(), R, fileName("Расчёт СКИФ", "xlsx"))),
+    pdf: (b) => busy(b, () => Export.kpPdf(pack(), fileName(money ? "КП СКИФ" : "Объёмы СКИФ", "pdf"))),
+    copyLay: () => copy(Rules.layoutText(rows().rows), "Раскладка скопирована."),
+    copyAll: () => copy(Rules.volumeText(pack()), "Ведомость скопирована."),
+    xls: (b) => busy(b, () => Export.specBook(pack(), R, fileName(money ? "Расчёт СКИФ" : "Объёмы СКИФ", "xlsx"))),
     keep() { const n = Object.entries(st.prices).filter(([, v]) => v > 0); const panel = new Set(R.items.filter((x) => x.group === "Панели").map((x) => x.key)), vol = volume().k || 1; for (const [k, v] of n) priceBook[k] = panel.has(k) ? Math.round((v / vol) * 100) / 100 : v; store.set(K.price, priceBook); toast(n.length ? `Запомнили цен: ${n.length}. Они подставятся в следующие расчёты.` : "Сначала впишите цены."); },
     pro() { const m = Rules.panelProject(st, { ...Rules.NORMS, ...norms }); m.project.name = title(); store.set("tsp-kit-handoff", { project: m.project, params: m.P }); location.href = "pro/"; },
     tpl: (b) => busy(b, () => Export.book([["Прайс", priceRows(), [58, 10, 14]]], "Прайс для калькулятора СКИФ.xlsx")),
@@ -313,12 +348,12 @@
     ["doborReserve", "Запас доборных", "%", ""], ["fixReserve", "Запас крепежа", "%", ""], ["scrWall", "Саморезов на м² стены", "шт", ""], ["scrRoof", "Саморезов на м² кровли из панелей", "шт", ""], ["scrHouse", "Саморезов на м² кровли дома", "шт", "обычно 6–8"], ["pipeArea", "Площадь крыши на одну трубу водостока", "м²", ""],
   ];
   function normsDlg() {
-    $("#dlg").innerHTML = `<h2>Нормы расчёта</h2><p class="hint">Меняйте, если правило или завод другие. Нормы сохраняются в этом браузере.</p>${NF.map(([k, t, u, h]) => `<label class="nrm"><span>${t}${h ? `<small>${h}</small>` : ""}</span><span class="fld"><span class="in"><input data-norm="${k}" inputmode="decimal" value="${ru(norms[k])}"><span>${u}</span></span></span></label>`).join("")}
+    $("#dlg").innerHTML = `<h2>Настройки</h2><label class="chk"><input type="checkbox" id="money" ${money ? "checked" : ""}> Считать цены и делать КП</label><p class="hint">Обычно выключено: цены проставляет снабжение в Битрикс24. Если включить, появятся кнопка «Прайс», цены и КП в PDF.</p><h3>Нормы расчёта</h3><p class="hint">Меняйте, если правило или завод другие. Нормы сохраняются в этом браузере.</p>${NF.map(([k, t, u, h]) => `<label class="nrm"><span>${t}${h ? `<small>${h}</small>` : ""}</span><span class="fld"><span class="in"><input data-norm="${k}" inputmode="decimal" value="${ru(norms[k])}"><span>${u}</span></span></span></label>`).join("")}
       <label class="nrm"><span>Длина саморезов для панелей<small>у справочника короче: толщина + прогон + 15 мм</small></span><select data-norm="scrLen"><option value="mp" ${norms.scrLen === "mp" ? "selected" : ""}>каталог</option><option value="mat" ${norms.scrLen === "mat" ? "selected" : ""}>справочник</option></select></label>
       <div class="acts"><button type="button" class="red" data-do="close">Готово</button><button type="button" data-do="reset">Вернуть исходные</button></div>`;
     $("#dlg").open || $("#dlg").showModal();
   }
-  $("#dlg").addEventListener("change", (e) => { const k = e.target.dataset.norm; if (!k) return; norms[k] = k === "scrLen" ? e.target.value : Math.max(0, num(e.target.value)); store.set(K.norms, norms); render(true); });
+  $("#dlg").addEventListener("change", (e) => { if (e.target.id === "money") { money = e.target.checked; store.set(K.money, money); render(true); return; } const k = e.target.dataset.norm; if (!k) return; norms[k] = k === "scrLen" ? e.target.value : Math.max(0, num(e.target.value)); store.set(K.norms, norms); render(true); });
   $("#mPrice").onclick = priceDlg; $("#mNorms").onclick = normsDlg;
   $("#mNew").onclick = () => { const old = st; st = clone(START); go(0); toast("Начат новый расчёт. Прежний можно вернуть кнопкой «Назад» в течение минуты."); undo = old; $("#back").disabled = false; setTimeout(() => (undo = null), 60000); };
   let undo = null; const back = $("#back").onclick; $("#back").onclick = () => { if (undo && st.step === 0) { st = undo; undo = null; go(st.step); toast("Прежний расчёт вернулся."); } else back(); };

@@ -83,3 +83,13 @@ test("монтаж отдельными строками и только по о
 test("ГОСТ 32603-2021 только у панелей с минватой", () => {
   for (const [core, has] of [["МВ", true], ["ПИР", false], ["ППС", false]]) { const s = store(); s.pan = { ...s.pan, core }; ok(R.calc(s).core.order.every((o) => o.desig.includes("ГОСТ 32603") === has), core); }
 });
+test("текст раскладки для Битрикс24", () => {
+  const r = R.calc(store({ b: {} })), t = R.layoutText(r.items), w = r.items[0];
+  ok(t.startsWith("ТСП 1000, 100 мм, МВ | снаружи RAL 7004 0,5 мм, внутри RAL 9003 0,5 мм\n"), t.slice(0, 90));
+  ok(t.includes("К 1000, 120 мм, МВ | ") && t.includes("6400 × 62"));
+  const n = t.split("\n\n")[0].split("\n").slice(1, -1).map((x) => x.split(" × ").map(Number));
+  near(n.reduce((s, [L, k]) => s + L * k, 0) / 1000, w.qty); eq(n.reduce((s, x) => s + x[1], 0), w.pcs);
+  const all = R.volumeText({ title: "Склад", facts: [], rows: r.items, notes: ["Проверка"], terms: "" });
+  for (const x of r.items) ok(all.includes(x.deal || x.name), x.name); ok(!all.includes("₽"));
+  for (const k of [sheet("Н-75"), fence(), house({ mark: "Монтерроса" })]) ok(R.layoutText(R.calc(k).items).includes(" × "));
+});

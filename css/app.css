@@ -87,6 +87,8 @@ summary::before{content:"+";width:22px;font-size:20px}details[open]>summary::bef
 .kp input.ed{width:100%;height:40px;border:1px solid #b9afad;border-radius:6px;padding:0 8px}
 .total{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 20px;background:var(--red);color:#fff;border-radius:12px;padding:16px 20px;margin:16px 0}
 .total b{font-size:30px;white-space:nowrap}.total span{color:#f3dcd9;font-size:15px}
+.deal{white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto;margin:8px 0 0;padding:14px 16px;border:1px solid var(--line);border-radius:10px;font:inherit;font-size:15px}
+.kp .lens{display:flex;flex-wrap:wrap;gap:2px 16px;color:inherit;margin-top:4px}.lens span{white-space:nowrap}
 .split{font-size:15px;margin-top:14px}.split:empty{display:none}.split div{display:flex;justify-content:space-between;gap:16px;padding:5px 0;border-bottom:1px solid var(--line)}
 .split span:last-child{text-align:right;white-space:nowrap}.split .all{font-weight:700;color:var(--red);border-bottom:0}
 .acts{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0}
