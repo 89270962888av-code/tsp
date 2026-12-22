@@ -8,11 +8,17 @@
   const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* хранилище закрыто: расчёт работает без него */ } } };
   const K = { calc: "skif-calc-v1", norms: "skif-calc-norms", price: "skif-calc-prices", me: "skif-calc-manager", money: "skif-calc-money" };
 
+  /* Нормы сохраняются целиком, поэтому прежние исходные значения запаса и нахлёста кровли один раз меняем на новые */
+  function savedNorms() {
+    const n = store.get(K.norms, {});
+    if (Object.keys(n).length && !("roofOne" in n)) { if (n.roofReserve === 0) delete n.roofReserve; if (n.roofOverlap === 200) delete n.roofOverlap; }
+    return n;
+  }
   const START = {
     v: 1, kind: "panel", cover: "panel", step: 0, name: "", client: "", disc: 0, prices: {}, custom: [], terms: "",
     b: { L: 30, W: 12, H: 6, roof: "2", slope: 10, slopeUnknown: false, over: 0.3, step: 6, stepUnknown: false, fw: 6, from: "axis", col: 200, purlin: 1.5, rigel: 1.5 },
     ops: [{ t: "Ворота", w: 4000, h: 4000, n: 1, wall: "А" }],
-    pan: { use: "", core: "МВ", t: 100, rt: 120, rtAuto: true, width: "auto", outer: "7004", inner: "9003", router: "", metal: 0.5, orient: "horizontal", roofOn: true, fireUnknown: true },
+    pan: { use: "", core: "МВ", t: 100, rt: 120, rtAuto: true, width: "auto", outer: "7004", inner: "9003", router: "", metal: 0.5, orient: "horizontal", roofOn: true, roofSplit: false, fireUnknown: true },
     sh: { roofOn: true, wallOn: false, roofMark: "МП-20 (С-20)", wallMark: "С-21", metal: 0.5, rmetal: 0.5, color: "7004" },
     f: { len: 120, h: 2, gates: 1, gateW: 4, wickets: 1, wicketW: 1, step: 2.5, deep: 1.2, corners: 4, mark: "auto", two: false, sidesText: "", sides: [] },
     h: { L: 12, W: 9, form: "two", deg: 30, over: 0.5, mark: "МП-20 (R)", step: 350, metal: 0.5, color: "8017", height: 3, snow: 3, chimneys: [], wallJoint: 0 },
@@ -20,7 +26,7 @@
     ext: { dobor: true, fix: true, delivery: true, frame: true, gutter: true, snow: true, mount: false },
   };
   const merge = (a, b) => { for (const k in b) a[k] = b[k] && typeof b[k] === "object" && !Array.isArray(b[k]) ? merge(a[k] && typeof a[k] === "object" ? a[k] : {}, b[k]) : b[k]; return a; };
-  let st = merge(clone(START), store.get(K.calc, {})), norms = { ...Rules.NORMS, ...store.get(K.norms, {}) }, priceBook = store.get(K.price, {}), me = store.get(K.me, { name: "", phone: "" }), money = store.get(K.money, false); // money: цены и КП, включаются в «Настройках»
+  let st = merge(clone(START), store.get(K.calc, {})), norms = { ...Rules.NORMS, ...savedNorms() }, priceBook = store.get(K.price, {}), me = store.get(K.me, { name: "", phone: "" }), money = store.get(K.money, false); // money: цены и КП, включаются в «Настройках»
   let R = null, yaw = -0.55, timer = 0;
 
   const get = (p) => p.split(".").reduce((o, k) => o?.[k], st);
@@ -105,7 +111,7 @@
         <h3>Утеплитель</h3>${chips("pan.core", [["МВ", "Минвата"], ["ПИР", "ПИР"], ["ППС", "Пенополистирол"]])}
         ${st.pan.core === "МВ" ? "" : check("pan.fireUnknown", "Пожарные требования неизвестны, указать это в примечаниях")}
         <h3>Толщина стен, мм</h3>${chips("pan.t", [50, 80, 100, 120, 150, 200])}
-        ${st.b.roof !== "0" ? `<h3>Толщина кровли, мм</h3>${check("pan.roofOn", "Кровля тоже из сэндвич-панелей")}${st.pan.roofOn ? chips("pan.rt", [80, 100, 120, 150, 200, 250]) + `<p class="hint">Обычно на ступень толще стен. Кровельные панели всегда шириной 1000 мм.</p>` : ""}` : ""}
+        ${st.b.roof !== "0" ? `<h3>Толщина кровли, мм</h3>${check("pan.roofOn", "Кровля тоже из сэндвич-панелей")}${st.pan.roofOn ? chips("pan.rt", [80, 100, 120, 150, 200, 250]) + `<p class="hint">Обычно на ступень толще стен. Кровельные панели всегда шириной 1000 мм.</p>${R && R.slopeLen > 12 ? `<h3>Скат ${ru(R.slopeLen)} м, длиннее 12 м</h3>${R.slopeLen > norms.roofOne ? `<p class="hint">Длиннее ${ru(norms.roofOne)} м, поэтому делим на ряды с нахлёстом ${ru(norms.roofOverlap)} мм.</p>` : chips("pan.roofSplit", [[false, "Одним листом"], [true, "Разделить на ряды"]]) + `<p class="hint">${st.pan.roofSplit ? `Нахлёст рядов ${ru(norms.roofOverlap)} мм.` : "Согласуйте длину с заводом и отдельно перевозку."}</p>`}` : ""}` : ""}` : ""}
         <h3>Ширина стеновой панели</h3>${chips("pan.width", [["auto", `Подобрать (${w.best})`], ["1000", "1000"], ["1190", "1190"]])}
         <div class="cmp">${[one, big].map((x) => `<div class="${x.w === w.best ? "best" : ""}"><span>${x.w} мм</span><span>${x.rows} рядов, отход по высоте ${ru(x.waste / 1000)} м${x.w === w.best ? ", выгоднее" : ""}</span></div>`).join("")}</div>
         <h3>Цвет снаружи</h3>${colors("pan.outer")}<h3>Цвет внутри</h3>${colors("pan.inner")}
@@ -388,7 +394,7 @@
     $("#dlg").open || $("#dlg").showModal();
   }
   const NF = [
-    ["foam", "Зазор на пену", "мм", "вычитается один раз из каждой панели"], ["wallCheck", "Запас в проверке стен по площади", "%", "сравнивается с раскладкой"], ["wallReserve", "Запасные стеновые панели сверх раскладки", "%", ""], ["roofReserve", "Запасные кровельные панели", "%", "в справочнике 5–10 %, в примере на склад не добавлены"], ["roofOverlap", "Нахлёст кровельных панелей по скату", "мм", ""],
+    ["foam", "Зазор на пену", "мм", "вычитается один раз из каждой панели"], ["wallCheck", "Запас в проверке стен по площади", "%", "сравнивается с раскладкой"], ["wallReserve", "Запасные стеновые панели сверх раскладки", "%", ""], ["roofReserve", "Запас кровельных панелей", "%", "обычно 5–10 %, в ведомости отдельной строкой"], ["roofOverlap", "Нахлёст кровельных панелей по скату", "мм", ""], ["roofOne", "Кровельная панель одним листом, не длиннее", "м", "длиннее 12 м согласуют с заводом"],
     ["sheetReserve", "Запас профлиста", "%", ""], ["sheetOverlap", "Нахлёст рядов профлиста на кровле", "мм", ""], ["tileReserve", "Запас листа на кровлю дома", "%", ""], ["tileOverlap", "Нахлёст рядов металлочерепицы", "мм", ""],
     ["doborReserve", "Запас доборных", "%", ""], ["fixReserve", "Запас крепежа", "%", ""], ["scrWall", "Саморезов на м² стены", "шт", ""], ["scrRoof", "Саморезов на м² кровли из панелей", "шт", ""], ["scrWallAdd", "Саморез на стену: толщина панели плюс", "мм", ""], ["scrRoofAdd", "Саморез на кровлю из панелей: толщина плюс", "мм", "крепим в гребень волны"], ["scrHouse", "Саморезов на м² кровли дома", "шт", "обычно 6–8"], ["steelDetails", "Каркас: фасонки и сварка", "%", "от массы ферм"], ["steelWaste", "Каркас: запас металла на раскрой", "%", ""], ["pipeArea", "Площадь крыши на одну трубу водостока", "м²", ""],
   ];

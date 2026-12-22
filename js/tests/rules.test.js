@@ -142,6 +142,18 @@ test("вылет кровли из панелей от наружной гран
   near(R.building({ L: 25, W: 14.8, H: 5, roof: "1", slope: 14.05, over: 0.3 }, 0.2).slope, 15.95, 0.02);
 });
 test("граница уклона: 14 % со стыком и 8,5 % без стыка проходят, меньше нельзя", () => {
-  const f = (b) => R.calc({ ...store({ b }), ops: [] }).flags.filter((x) => x.where === "Кровля").length;
+  const f = (b) => { const q = store({ b }); q.pan = { ...q.pan, roofSplit: true }; return R.calc({ ...q, ops: [] }).flags.filter((x) => x.where === "Кровля" && /уклон/.test(x.t)).length; };
   eq(f({ roof: "1", W: 15, slope: 14 }), 0); eq(f({ roof: "1", W: 15, slope: 13 }), 1); eq(f({ slope: 8.5 }), 0); eq(f({ slope: 7 }), 1);
+});
+test("запас кровельных панелей: отдельной строкой, саморезы по раскладке", () => {
+  const r = R.calc(store()), p = r.items.filter((x) => x.group === "Панели"), s = p.find((x) => /запас/.test(x.name));
+  eq(p.length, 3); eq(s.pcs, 4); near(s.qty, 26.4); eq(get(r, "Саморез для кровельных").calc, 1351);
+  eq(r.core.packs.filter((x) => x.kind === "roof").reduce((a, x) => a + x.n, 0), 66);
+  eq(R.calc(store(), { roofReserve: 0 }).items.filter((x) => x.group === "Панели").length, 2);
+});
+test("скат длиннее 12 м: одним листом с замечанием, по выбору рядами с нахлёстом 300 мм", () => {
+  const f = (W, roofSplit) => { const q = store({ b: { roof: "1", W, slope: 14 } }); q.pan = { ...q.pan, roofSplit }; const r = R.calc({ ...q, ops: [] }); return { L: get(r, "Кровельная").lens[0].L, S: r.core.roof.S, k: r.core.roof.k, t: r.flags.filter((x) => x.where === "Кровля").map((x) => x.t).join() }; };
+  let x = f(13, false); eq(x.k, 1); eq(x.L, x.S); eq(/согласуйте длину с заводом/.test(x.t), true);
+  x = f(13, true); eq(x.k, 2); near(x.L, (x.S + 300) / 2, 10); eq(/нахлёст 300 мм/.test(x.t), true);
+  eq(f(10, false).t, ""); eq(f(20, false).k, 2);
 });

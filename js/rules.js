@@ -10,7 +10,7 @@
 
   /* ---------- нормы, которые менеджер может поменять ---------- */
   const NORMS = {
-    foam: 20, wallReserve: 0, wallCheck: 4, roofReserve: 0, roofOverlap: 200,
+    foam: 20, wallReserve: 0, wallCheck: 4, roofReserve: 5, roofOverlap: 300, roofOne: 16,
     sheetReserve: 5, sheetOverlap: 250, tileReserve: 5, tileOverlap: 150,
     doborReserve: 10, fixReserve: 10, scrWall: 2, scrRoof: 3, scrDobor: 5, scrWallAdd: 40, scrRoofAdd: 80,
     scrHouse: 8, sealTube: 17.5, pipeArea: 94, truckKg: 20000,
@@ -149,7 +149,9 @@
     const width = pan.width === "auto" ? pickWidth(b.H).best : +pan.width;
     const P = Core.clone(Core.DEFAULTS);
     Object.assign(P.panel, { thickness: t, width, core: pan.core === "ПИР" ? "PIR" : pan.core, outer: pan.outer, inner: pan.inner, orient: pan.orient, metal: +pan.metal || 0.5, maxL: 12000, gap: N.foam, gapEach: true, partThickness: t, spanWarn: 6500 });
-    Object.assign(P.roof, { thickness: +pan.rt, width: 1000, outer: pan.router || pan.outer, inner: pan.inner, overlap: N.roofOverlap, eave: 0, maxL: 12000, minDeg: 2.8 });
+    // Скат длиннее 12 м по умолчанию закрываем одним листом, длину согласуют с заводом. По выбору менеджера или сверх roofOne делим на ряды до 12 м.
+    const slopeLen = upTo(B.slope, 0.1), whole = !pan.roofSplit && slopeLen <= N.roofOne;
+    Object.assign(P.roof, { thickness: +pan.rt, width: 1000, outer: pan.router || pan.outer, inner: pan.inner, overlap: N.roofOverlap, eave: 0, maxL: whole ? Math.max(12000, N.roofOne * 1000) : 12000, minDeg: 2.8 });
     // Длина самореза: толщина панели + 40 мм на стену, + 80 мм на кровлю (крепим в гребень волны)
     const longer = (add) => Object.fromEntries(STEP_UP.map((x) => [x, x + add]));
     P.screws = { ...P.screws, "Z-LOCK": longer(N.scrWallAdd), roof: longer(N.scrRoofAdd) };
@@ -178,7 +180,6 @@
       w.posts = [...new Set([...extraPosts, ...w.openings.flatMap((o) => [o.x0, o.x1])])].filter((x) => !w.columns.includes(x));
       delete w.heightAt; delete w.grid;
     }
-    const slopeLen = upTo(B.slope, 0.1);
     const roof = B.slopes && pan.roofOn ? { length: Math.round(B.len * 1000), slopes: B.slopes, slopeDeg: B.deg, purlinStep: Math.round((b.purlin || 1.5) * 1000), slopeLength: Math.round(slopeLen * 1000) } : null;
     const project = { name: st.name || `Склад ${ru(b.L)}×${ru(b.W)}×${ru(b.H)} м`, walls, roof, corners: 4, notes: ["Проект передан из калькулятора менеджера. Стойки у проёмов приняты предусмотренными в каркасе."] };
     return { project, P, B, width, flags, slopeLen };
@@ -186,9 +187,11 @@
 
   function calcPanel(st, N) {
     const { b, pan, ext } = st, m = panelProject(st, N), { B, P, width, flags } = m;
+    P.spare = { wall: N.wallReserve, roof: N.roofReserve };
     const core = Core.compute(m.project, P), items = [], notes = [];
     const seen = new Set();
     for (const f of core.flags) {
+      if (f.wall === "Логистика" && /длинномер/.test(f.t)) continue; // своё замечание о длине кровельной панели ниже
       const t = f.t.replace(/ряд \d+, x [^:]+: /, "").replace(/ \(вкладка[^)]*\)/, ""), id = f.wall + t;
       if (!seen.has(id)) { seen.add(id); flags.push({ lvl: f.lvl, where: /^[АБ12]$/.test(f.wall) ? `Стена ${f.wall}` : f.wall, t }); }
     }
@@ -200,15 +203,20 @@
     const wl = group("wall"), wn = sum(wl, (o) => o.n), wA = sum(wl, (o) => o.area);
     const wExtra = pct(wn, N.wallReserve) - wn, stepMm = Math.round(b.step * 1000);
     const wallL = lens(wl);
-    if (wExtra) addLen(wallL, wallL[0].L, wExtra);
     const wallArea = r2(sum(wallL, (x) => x.L * x.n) * width / 1e6);
-    items.push(item("Панели", `Стена ${pan.core} ${pan.t} мм (${width})`, `Стеновая панель ТСП ${width}, ${pan.t} мм, ${CORE[pan.core]}`, wallArea, "м²", { pcs: wn + wExtra, lens: wallL, note: skin, deal: `ТСП ${width}, ${pan.t} мм, ${pan.core} | ${skin}` }));
-    let roofArea = 0, roofPcs = 0;
+    items.push(item("Панели", `Стена ${pan.core} ${pan.t} мм (${width})`, `Стеновая панель ТСП ${width}, ${pan.t} мм, ${CORE[pan.core]}`, wallArea, "м²", { pcs: wn, lens: wallL, note: skin, deal: `ТСП ${width}, ${pan.t} мм, ${pan.core} | ${skin}` }));
+    // Запас панелей идёт своей строкой, чтобы площадь по раскладке была видна отдельно
+    const spare = (n, L, w, p) => { if (!n) return 0; const src = items[items.length - 1], q = r2((n * L * w) / 1e6); items.push({ ...src, name: `${src.name}, запас ${ru(p)} %`, qty: q, pcs: n, lens: [{ L, n }], note: "сверх раскладки, самой длинной панелью", deal: `${src.deal} | запас ${ru(p)} %` }); return q; };
+    const wallSpare = spare(wExtra, wallL[0].L, width, N.wallReserve);
+    let roofArea = 0, roofPcs = 0, roofSpare = 0, roofExtra = 0;
     if (core.roof) {
       const rl = group("roof"), n = sum(rl, (o) => o.n), extra = pct(n, N.roofReserve) - n, ll = lens(rl);
-      if (extra) addLen(ll, ll[0].L, extra);
-      roofPcs = n + extra; roofArea = r2(sum(ll, (x) => x.L * x.n) / 1000);
+      roofPcs = n; roofExtra = extra; roofArea = r2(sum(ll, (x) => x.L * x.n) / 1000);
       items.push(item("Панели", `Кровля ${pan.core} ${pan.rt} мм`, `Кровельная панель К 1000, ${pan.rt} мм, ${CORE[pan.core]}`, roofArea, "м²", { pcs: roofPcs, lens: ll, note: `снаружи ${ral(P.roof.outer)} ${metal} мм, внутри ${ral(pan.inner)} ${metal} мм`, deal: `К 1000, ${pan.rt} мм, ${pan.core} | снаружи ${ral(P.roof.outer)} ${metal} мм, внутри ${ral(pan.inner)} ${metal} мм` }));
+      roofSpare = spare(extra, ll[0].L, 1000, N.roofReserve);
+      const k = core.roof.k, one = `${ru(core.roof.S / 1000)} м`, truck = P.truck.L + P.truck.overhang;
+      if (k === 1 && core.roof.S > 12000) flags.push({ lvl: "warn", where: "Кровля", t: `панель ${one} одним листом длиннее 12 м: согласуйте длину с заводом и перевозку${core.roof.S > truck ? ", в обычную еврофуру она не входит, нужен длинномер" : ""}` });
+      if (k > 1) flags.push({ lvl: "warn", where: "Кровля", t: `скат ${one} закрыт в несколько рядов (${k}), нахлёст ${ru(N.roofOverlap)} мм` });
     }
 
     // проверка по площади из памятки
@@ -238,20 +246,19 @@
     if (ext.delivery) items.push(item("Доставка", "Доставка", "Доставка (без разгрузки)", core.totals.trucks, "маш.", { note: `${P.truck.name}, число машин предварительное` }));
     if (ext.mount) items.push(...works([["Монтаж стеновых панелей", wA, "м²"], ["Монтаж кровельных панелей", core.roof ? sum(group("roof"), (o) => o.area) : 0, "м²"], ["Монтаж доборных элементов", doborLen(items), "п.м."]]));
     if (ext.fix) notes.push("Если самореза нужной длины нет в прайсе, берём следующую большую.");
-    if (wallArea + roofArea < 100) flags.push({ lvl: "warn", where: "Объём", t: "заказ меньше 100 м²: возможна доплата за малый объём, уточните у снабжения" });
+    if (wallArea + wallSpare + roofArea + roofSpare < 100) flags.push({ lvl: "warn", where: "Объём", t: "заказ меньше 100 м²: возможна доплата за малый объём, уточните у снабжения" });
     if (b.slopeUnknown && B.slopes) notes.push(`Уклон кровли принят ${ru(b.slope)} %.`);
     if (b.stepUnknown) notes.push(`Шаг колонн принят ${ru(b.step)} м, раскладку уточним по проекту КМ.`);
     if (pan.fireUnknown) notes.push("Пожарные требования не предоставлены, утеплитель нужно подтвердить у проектировщика.");
     return {
-      kind: "panel", items, flags, notes, core, P, project: m.project, B, width, pick: pickWidth(b.H), kg: core.totals.shipKg, trucks: core.totals.trucks,
+      kind: "panel", items, flags, notes, core, P, project: m.project, B, width, slopeLen: core.roof ? m.slopeLen : 0, pick: pickWidth(b.H), kg: core.totals.shipKg, trucks: core.totals.trucks,
       check: { net: r2(net), area: check, pcs: checkN, layout: r2(wA), diff },
-      key: [["Стены", `${ru(wallArea, 1)} м²`, `${wn + wExtra} шт`], core.roof && ["Кровля", `${ru(roofArea, 1)} м²`, `${roofPcs} шт`], ["Машин примерно", String(core.totals.trucks), `${ru(core.totals.shipKg / 1000, 1)} т`]].filter(Boolean),
+      key: [["Стены", `${ru(wallArea + wallSpare, 1)} м²`, `${wn + wExtra} шт${wExtra ? " с запасом" : ""}`], core.roof && ["Кровля", `${ru(roofArea + roofSpare, 1)} м²`, `${roofPcs + roofExtra} шт${roofSpare ? " с запасом" : ""}`], ["Машин примерно", String(core.totals.trucks), `${ru(core.totals.shipKg / 1000, 1)} т`]].filter(Boolean),
     };
   }
   const CORE = { "МВ": "минвата", "ППС": "пенополистирол", "ПИР": "ПИР" };
   const ral = (c) => (/^\d/.test(c) ? "RAL " + c : c);
-  const addLen = (ll, L, n) => { const x = ll.find((y) => y.L === L); if (x) x.n += n; else ll.push({ L, n }); };
-
+  
   /* ================= 2. ПРОФЛИСТ НА ЗДАНИЕ ================= */
   const kgM = (metal) => 7.85 * metal * 1.25; // лист катают из полосы 1250 мм
   function delivery(kg, N) { return Math.max(1, up(kg / N.truckKg)); }

@@ -77,7 +77,7 @@
     if (r.core) {
       const c = r.core;
       S.push(["Раскладка", [["Стена", "Марка", "Ряд", "x от оси, мм", "x до, мм", "Низ, мм", "Верх, мм", "Длина, мм", "Вырезы"], ...c.walls.flatMap((w) => w.pieces.map((p) => [w.code, p.mark, p.row + 1, p.x0, p.x1, p.y0, p.y1, p.L, p.cuts.map((q) => `${q.x1 - q.x0}×${q.y1 - q.y0}`).join("; ")]))], [8, 12, 6, 13, 12, 10, 10, 11, 24]]);
-      S.push(["Панели", [["Поз.", "Обозначение", "Длина, мм", "Ширина, мм", "Шт", "м²", "кг", "Марки", "Примечание"], ...c.order.map((o) => [o.pos, o.desig, o.L, o.W, o.n, n(o.area), Math.round(o.kg), o.marks.join(", "), o.notes.join("; ")])], [6, 66, 11, 11, 6, 10, 9, 40, 60]]);
+      S.push(["Панели", [["Поз.", "Обозначение", "Длина, мм", "Ширина, мм", "Шт", "м²", "кг", "Марки", "Примечание"], ...c.order.map((o) => [o.pos, o.desig, o.L, o.W, o.n, n(o.area), Math.round(o.kg), o.marks.join(", "), o.notes.join("; ")]), ...d.rows.filter((x) => /, запас .*%$/.test(x.name)).map((x) => ["", x.name, x.lens[0].L, "", x.pcs, n(x.qty), "", "", x.note])], [6, 66, 11, 11, 6, 10, 9, 40, 60]]);
       S.push(["Пачки", [[EARLY], ["Пачка", "Тип", "Шт", "Длины, мм", "Высота, мм", "м²", "Масса, кг", "Содержимое", "Машина"], ...c.packs.map((p) => [p.id, p.kind === "fi" ? "доборка и крепёж" : `${p.kind === "roof" ? "кровля" : "стена"} ${p.t}`, p.n || "", p.lengths, p.h, n(p.area || 0), Math.round(p.kg), p.content, p.truck])], [9, 18, 6, 14, 11, 9, 11, 60, 9]]);
       S.push(["Машины", [[EARLY], ["Машина", "Ряд", "Место от кабины", "Ярус", "Пачка", "Длина, мм", "Масса, кг"], ...c.trucks.flatMap((t) => t.lanes.flatMap((lane, i) => lane.flatMap((s, j) => s.items.map((p, q) => [t.no, i + 1, j + 1, q + 1, p.id, p.lengths, Math.round(p.kg)]))))], [9, 6, 16, 7, 9, 14, 11]]);
     }

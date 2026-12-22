@@ -480,6 +480,11 @@ function compute(project, P) {
     if (!groups.has(key)) groups.set(key, { kind: o.kind, t: o.t, W: o.W, color: o.color, inner: o.inner, items: [] });
     for (let i = 0; i < o.n; i++) groups.get(key).items.push({ L: o.L, pos: o.pos, mk: o.blank ? o.marks[0] : `поз.${o.pos} L${o.L}`, kg: (o.L * o.W) / 1e6 * o.kgm2 });
   }
+  // запасные панели сверх раскладки (P.spare, %) едут вместе с остальными: самая длинная позиция своего вида
+  for (const kind of ["wall", "roof"]) {
+    const pc = (P.spare && P.spare[kind]) || 0, own = [...groups.values()].filter((g) => g.kind === kind).sort((a, b) => b.items[0].L - a.items[0].L), n = own.reduce((s, g) => s + g.items.length, 0);
+    if (pc && n) { const it = own[0].items.reduce((a, b) => (b.L > a.L ? b : a)); for (let i = Math.ceil((n * pc) / 100 - 1e-9); i > 0; i--) own[0].items.push({ ...it, mk: `запас L${it.L}` }); }
+  }
   const packs = [];
   for (const g of groups.values()) {
     const roof = g.kind === "roof";
@@ -530,7 +535,10 @@ function compute(project, P) {
   const lanesN = Math.max(1, Math.floor(T.W / maxW));
   const trucks = [];
   for (const s of [...stacks].sort((a, b) => b.L - a.L || b.kg - a.kg)) {
-    if (s.L > cap) { trucks.push({ special: true, lanes: [[s]], used: [s.L], kg: s.kg }); flags.push({ lvl: "err", wall: "Логистика", t: `пачка длиной ${s.L} мм не входит в ${T.name} — нужен длинномер` }); continue; }
+    if (s.L > cap) {
+      const free = trucks.find((t) => t.special && t.lanes.length < lanesN && t.kg + s.kg <= T.payload);
+      if (free) { free.lanes.push([s]); free.used.push(s.L); free.kg += s.kg; } else trucks.push({ special: true, lanes: [[s]], used: [s.L], kg: s.kg });
+      flags.push({ lvl: "err", wall: "Логистика", t: `пачка длиной ${s.L} мм не входит в ${T.name} — нужен длинномер` }); continue; }
     let placed = false;
     for (const tr of trucks) {
       if (tr.special || tr.kg + s.kg > T.payload) continue;
