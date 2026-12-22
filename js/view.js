@@ -86,7 +86,72 @@
     const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n) || 1;
     return n.map((x) => x / l);
   }
+  const svg = (w, h, s, print, label) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${F(h)}" width="${w}" height="${F(h)}" font-family="${print ? "Roboto" : "Arial"}"${label && !print ? ` role="img" aria-label="${label}"` : ""}>${s}</svg>`;
+  /* Ферма (или две) рамы в координатах здания: узлы [поперёк, вверх], стержни [i, j, вид] */
+  function trusses(r) {
+    const f = r.F, sh = f.shape, W = r.B2.W, H = r.B2.H, one = (x0, z0, flip) => ({ nodes: sh.nodes.map(([x, y]) => [flip ? x0 - x : x0 + x, z0 + y]), bars: sh.bars.map((b, i) => [...b, sh.kind[i]]), n: sh.n });
+    if (!r.mid) return [one(0, H)];
+    return r.roof === "2" ? [one(0, H), one(W, H, true)] : [one(0, H), one(W / 2, H + (f.k * W) / 2)];
+  }
+  const columnsAt = (r) => { const { W, H } = r.B2, hi = H + (r.roof === "1" ? r.F.rise : 0); return [[0, H], ...(r.mid ? [[W / 2, r.roof === "2" ? H + r.F.rise : H + r.F.rise / 2]] : []), ...(r.att ? [] : [[W, hi]])]; };
+  /* Каркас линиями: рамы, прогоны, связи, проёмы */
+  function frame3d(st, r, yaw, print) {
+    const f = r.F, { L, W, H } = r.B2, T = trusses(r), cols = columnsAt(r), X = Array.from({ length: f.nf }, (_, i) => i * f.B), G = [], add = (a, b, c, w) => G.push({ a, b, c, w });
+    const RED = "#821308", DARK = "#3a3230", LITE = "#8a817e", step = Math.max(1, Math.ceil(T[0].n / 10));
+    if (r.att) { const z = H + f.rise + 1; for (const [a, b] of [[[0, W, 0], [0, W, z]], [[0, W, z], [L, W, z]], [[L, W, z], [L, W, 0]]]) add(a, b, "#c9bfbc", 1.2); }
+    for (const x of X) {
+      for (const [y, h] of cols) add([x, y, 0], [x, y, h], DARK, 2.6);
+      for (const t of T) for (const [i, j, k] of t.bars) add([x, ...t.nodes[i]], [x, ...t.nodes[j]], DARK, k === "top" || k === "bot" ? 1.5 : 0.7);
+    }
+    for (const t of T) for (let i = 0; i <= t.n; i += i + step > t.n && i < t.n ? t.n - i : step) add([0, ...t.nodes[i]], [L, ...t.nodes[i]], LITE, 0.7);
+    const bay = r.braceBay * f.B, lev = Math.ceil(H / 6.01), sides = r.att ? [0] : [0, W];
+    for (const y of sides) for (let q = 0; q < lev; q++) { const z0 = (H * q) / lev, z1 = (H * (q + 1)) / lev; add([bay, y, z0], [bay + f.B, y, z1], RED, 1); add([bay, y, z1], [bay + f.B, y, z0], RED, 1); }
+    const zr = (y) => H + (r.roof === "2" ? f.k * Math.min(y, W - y) : f.k * y), nc = Math.max(2, Math.round(W / 6));
+    for (const x0 of f.nb >= 4 ? [0, L - f.B] : [0]) for (let i = 0; i < nc; i++) { const y0 = (W * i) / nc, y1 = (W * (i + 1)) / nc; add([x0, y0, zr(y0)], [x0 + f.B, y1, zr(y1)], RED, 0.8); add([x0, y1, zr(y1)], [x0 + f.B, y0, zr(y0)], RED, 0.8); }
+    if (st.m.wallType !== "none") for (const x of [0, L]) for (const y of f.xs) add([x, y, 0], [x, y, zr(y)], DARK, 1.6);
+    const maps = { "А": (u, z) => [u, 0, z], "Б": (u, z) => [L - u, W, z], "1": (u, z) => [0, r.B.two ? W - u : u, z], "2": (u, z) => [L, u, z] };
+    for (const w of r.view) for (const o of w.openings) { const p = [[o.x0, o.y0], [o.x1, o.y0], [o.x1, o.y1], [o.x0, o.y1]].map(([u, z]) => maps[w.code](u / 1000, z / 1000)); p.forEach((q, i) => add(q, p[(i + 1) % 4], RED, 2)); }
+    const c = [L / 2, W / 2, (H + f.rise) / 2], cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(0.36), sp = Math.sin(0.36);
+    const rot = ([x, y, z]) => { x -= c[0]; y -= c[1]; z -= c[2]; const d = x * sy + y * cy; return [x * cy - y * sy, d * sp + z * cp, d * cp - z * sp]; };
+    const all = G.flatMap((g) => [rot(g.a), rot(g.b)]), y0 = Math.min(...all.map((p) => p[1])), y1 = Math.max(...all.map((p) => p[1])), rad = Math.hypot(L, W) / 2, VW = 440, VH = 300, k = Math.min((VW - 90) / (2 * rad), (VH - 80) / (y1 - y0)), oy = (VH - (y1 - y0) * k) / 2 - 4 + y1 * k;
+    const pr = (p) => { const q = rot(p); return [VW / 2 + q[0] * k, oy - q[1] * k, q[2]]; };
+    let s = `<path d="${[[0, 0, 0], [L, 0, 0], [L, W, 0], [0, W, 0]].map((p, i) => (i ? "L" : "M") + pr(p).slice(0, 2).map(F).join(" ")).join("")}Z" fill="#e7dcda"/>`;
+    for (const g of G.map((g) => ({ ...g, p: pr(g.a), q: pr(g.b) })).sort((a, b) => b.p[2] + b.q[2] - a.p[2] - a.q[2])) { const far = Math.min(1, Math.max(0, (g.p[2] + g.q[2]) / 2 / rad / 2 + 0.5)); s += `<path d="M${F(g.p[0])} ${F(g.p[1])}L${F(g.q[0])} ${F(g.q[1])}" stroke="${g.c}" stroke-width="${g.w}" stroke-opacity="${(1 - far * 0.55).toFixed(2)}" stroke-linecap="round" fill="none"/>`; }
+    for (const [a, b, t] of [[[0, 0, 0], [L, 0, 0], `${ru(L)} м`], [[L, 0, 0], [L, W, 0], `${ru(W)} м`], [[0, 0, 0], [0, 0, H], `${ru(H)} м`]]) {
+      const p = pr(a), q = pr(b), vert = a[2] !== b[2], mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2; if (!vert && (p[2] + q[2]) / 2 > 0) continue;
+      s += `<text x="${F(mx + (vert ? (mx < VW / 2 ? -10 : 10) : 0))}" y="${F(vert ? my : my + 20)}" text-anchor="${vert ? (mx < VW / 2 ? "end" : "start") : "middle"}" font-size="14" font-weight="bold" fill="#821308"${print ? "" : ' paint-order="stroke" stroke="#f8efed" stroke-width="4"'}>${t}</text>`;
+    }
+    return svg(VW, VH, s, print, "Схема каркаса");
+  }
+  /* Рама с сечениями */
+  function frame2d(r, print) {
+    const { W, H } = r.B2, f = r.F, T = trusses(r), cols = columnsAt(r), top = H + f.rise, VW = 760, k = Math.min(600 / W, 260 / top), h = top * k, mx = (VW - W * k) / 2, X = (x) => F(mx + x * k), Y = (y) => F(34 + h - y * k), VH = h + 118;
+    let s = `<rect width="${VW}" height="${F(VH)}" fill="#ffffff"/>`; const line = (a, b, c, w) => { s += `<path d="M${X(a[0])} ${Y(a[1])}L${X(b[0])} ${Y(b[1])}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`; }, text = (x, y, t, o = "") => { s += `<text x="${F(x)}" y="${F(y)}" font-size="12.5" fill="#1a1a1a" text-anchor="middle" ${o}>${t}</text>`; };
+    line([-0.6, 0], [W + 0.6, 0], "#8a817e", 1);
+    if (r.att) line([W, 0], [W, top + 0.6], "#c9bfbc", 8);
+    for (const [x, z] of cols) line([x, 0], [x, z], "#3a3230", 5);
+    for (const t of T) { for (const [i, j, kd] of t.bars) line(t.nodes[i], t.nodes[j], kd === "end" ? "#821308" : "#3a3230", kd === "top" || kd === "bot" ? 3 : 1.6); for (let i = 0; i <= t.n; i++) s += `<rect x="${F(+X(t.nodes[i][0]) - 3)}" y="${F(+Y(t.nodes[i][1]) - 8)}" width="6" height="6" fill="#821308"/>`; }
+    const p = new Proxy(Object.fromEntries(f.parts.map((x) => [x.id, x.s.full])), { get: (o, id) => o[id] || "не подобрано" }), y0 = 34 + h;
+    const cx = mx + (W * k) / 2; text(cx, y0 + 20, `${ru(W)} м`, 'font-weight="bold"'); s += `<text x="${F(mx - 14)}" y="${F(34 + h - (H * k) / 2)}" font-size="12.5" font-weight="bold" text-anchor="end" fill="#1a1a1a">${ru(H)} м</text>`;
+    const col = f.parts.filter((x) => x.col).map((x) => `${x.name.toLowerCase()}: ${x.s.full}`).join("; ");
+    text(VW / 2, y0 + 42, `Верхний пояс: ${p["truss-top"]}; нижний: ${p["truss-bot"]}; опорные раскосы: ${p["truss-end"]}; решётка: ${p["truss-web"]}`); text(VW / 2, y0 + 60, col.replace(/^./, (c) => c.toUpperCase())); text(VW / 2, y0 + 78, `Прогоны: ${p.purlin}, шаг по горизонтали ${ru(f.shape.d)} м; шаг рам ${ru(f.B)} м`);
+    return svg(VW, VH, s, print);
+  }
+  /* План колонн и анкеров */
+  function plan2d(r, print) {
+    const { L, W } = r.B2, f = r.F, VW = 760, k = Math.min(640 / L, 330 / W), w = L * k, h = W * k, mx = (VW - w) / 2 + 12, my = 34, X = (x) => mx + x * k, Y = (y) => my + h - y * k, VH = h + 96;
+    let s = `<rect width="${VW}" height="${F(VH)}" fill="#ffffff"/><rect x="${F(mx)}" y="${my}" width="${F(w)}" height="${F(h)}" fill="none" stroke="#c9bfbc"/>`;
+    const text = (x, y, t, o = "") => { s += `<text x="${F(x)}" y="${F(y)}" font-size="12" fill="#1a1a1a" text-anchor="middle" ${o}>${t}</text>`; }, box = (x, y, a, fill) => { s += `<rect x="${F(X(x) - a / 2)}" y="${F(Y(y) - a / 2)}" width="${a}" height="${a}" fill="${fill}"/>`; };
+    const cols = columnsAt(r), each = Math.ceil(26 / (f.B * k)), a = Math.max(5, Math.min(11, f.B * k * 0.35));
+    for (let i = 0; i < f.nf; i++) { const x = i * f.B; s += `<path d="M${F(X(x))} ${my - 6}V${F(my + h + 6)}" stroke="#c9bfbc" stroke-dasharray="6 3 1 3" stroke-width="0.8"/>`; if (i % each === 0) text(X(x), my + h + 20, i + 1); for (const [y] of cols) box(x, y, a, "#821308"); }
+    if (f.parts.some((x) => x.id === "fw")) for (const x of [0, L]) for (const y of f.xs) box(x, y, a * 0.75, "#3a3230");
+    text(mx + w / 2, my - 14, `${ru(L)} м, шаг ${ru(f.B)} м`, 'font-weight="bold"'); s += `<text x="${F(mx - 14)}" y="${F(my + h / 2)}" font-size="12" font-weight="bold" text-anchor="end" fill="#1a1a1a">${ru(W)} м</text>`;
+    f.bases.forEach((b, i) => text(VW / 2, my + h + 40 + i * 16, `${b.name}: ${b.n} шт, плита ${Math.round(b.a * 1000)}×${Math.round(b.b * 1000)}×${b.pt}, анкеры ${b.bolts} М${b.d}`));
+    return svg(VW, VH + Math.max(0, f.bases.length - 2) * 16, s, print).replace(/height="[\d.]+" fill="#ffffff"/, `height="${F(VH + 40)}" fill="#ffffff"`);
+  }
+
   function view3d(st, r, yaw = -0.55, print) {
+    if (st.kind === "metal") return frame3d(st, r, yaw, print);
     const S = scene(st, r), pit = 0.42, cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pit), sp = Math.sin(pit);
     // камера смотрит со стороны стены А (y < 0) сверху
     const rot = ([x, y, z]) => { x -= S.c[0]; y -= S.c[1]; z -= S.c[2]; const a = x * cy - y * sy, d = x * sy + y * cy; return [a, d * sp + z * cp, d * cp - z * sp]; };
@@ -142,5 +207,5 @@
     s += `<text x="${VW / 2}" y="${F(Y(0) + 34)}" font-size="12.5" text-anchor="middle" font-weight="bold" fill="#821308">стена ${ru(L / 1000)} × ${ru(w.height / 1000)} м${rise ? `, конёк ${ru(H / 1000)} м` : ""}</text>`;
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${VW} ${F(h + 58)}" width="${VW}" height="${F(h + 58)}" font-family="${print ? "Roboto" : "Arial"}">${s}</svg>`;
   }
-  root.View = { view3d, wall2d, hex };
+  root.View = { view3d, wall2d, frame2d, plan2d, hex };
 })(self);
