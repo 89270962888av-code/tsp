@@ -34,12 +34,19 @@
   function props(name, type, curve, h, b, t, A, Ix, Iy, U) {
     return { name, type, curve, h, b, t, A: A / 1e6, Ix: Ix / 1e12, Iy: Iy / 1e12, Wx: (2 * Ix) / h / 1e9, Wy: (2 * Iy) / b / 1e9, ix: Math.sqrt(Ix / A) / 1e3, iy: Math.sqrt(Iy / A) / 1e3, kg: (A / 1e6) * RO, U: U / 1e3, full: `${type} ${name}` };
   }
-  const SQ = [[50, [3]], [60, [3, 4]], [80, [3, 4, 5]], [100, [3, 4, 5, 6]], [120, [4, 5, 6]], [140, [4, 5, 6, 7, 8]], [160, [5, 6, 8]], [180, [5, 6, 8, 10]], [200, [6, 8, 10]], [250, [6, 8, 10]], [300, [8, 10, 12]]].flatMap(([a, l]) => l.map((t) => tube(a, a, t)));
+  const SQ = [[50, [3]], [60, [3, 4]], [80, [3, 4, 5]], [100, [3, 4, 5, 6]], [120, [4, 5, 6]], [140, [4, 5, 6, 7, 8]], [160, [5, 6, 8]], [180, [5, 6, 8, 10]], [200, [5, 6, 8, 10]], [250, [6, 8, 10]], [300, [8, 10, 12]]].flatMap(([a, l]) => l.map((t) => tube(a, a, t)));
   const RT = [[80, 40, [3, 4]], [80, 60, [3, 4]], [100, 60, [3, 4, 5]], [120, 60, [4, 5]], [120, 80, [4, 5, 6]], [140, 100, [4, 5, 6]], [160, 80, [4, 5, 6]], [160, 120, [5, 6]], [180, 100, [5, 6]], [200, 100, [5, 6, 8]], [200, 160, [6, 8]], [250, 150, [6, 8]]].flatMap(([h, b, l]) => l.map((t) => tube(h, b, t)));
   // двутавры с параллельными полками: h, b, s, t, r
   const IB = [["20Б1", 200, 100, 5.5, 8, 11], ["25Б1", 248, 124, 5, 8, 12], ["25Б2", 250, 125, 6, 9, 12], ["30Б1", 298, 149, 5.5, 8, 13], ["30Б2", 300, 150, 6.5, 9, 13], ["35Б1", 346, 174, 6, 9, 14], ["35Б2", 350, 175, 7, 11, 14], ["40Б1", 396, 199, 7, 11, 16], ["20Ш1", 194, 150, 6, 9, 13], ["25Ш1", 244, 175, 7, 11, 16], ["30Ш1", 294, 200, 8, 12, 18], ["35Ш1", 334, 249, 8, 11, 20], ["40Ш1", 383, 299, 9.5, 12.5, 22], ["20К1", 196, 199, 6.5, 10, 13], ["20К2", 200, 200, 8, 12, 13], ["25К1", 246, 249, 8, 12, 16], ["25К2", 250, 250, 9, 14, 16], ["30К1", 298, 299, 9, 14, 18], ["30К2", 300, 300, 10, 15, 18], ["35К1", 342, 348, 10, 15, 20], ["40К1", 394, 398, 11, 18, 22]].map((x) => ibeam(...x));
   // швеллеры с параллельными полками: h, b, s, t
   const CH = [["10П", 100, 46, 4.5, 7.6], ["12П", 120, 52, 4.8, 7.8], ["14П", 140, 58, 4.9, 8.1], ["16П", 160, 64, 5, 8.4], ["18П", 180, 70, 5.1, 8.7], ["20П", 200, 76, 5.2, 9], ["22П", 220, 82, 5.4, 9.5], ["24П", 240, 90, 5.6, 10], ["27П", 270, 95, 6, 10.5], ["30П", 300, 100, 6.5, 11]].map((x) => channel(...x));
+  // гнутые равнополочные швеллеры по ГОСТ 8278-83: h, b, s; внутренний радиус гиба принят 1,5 толщины
+  function bent(h, b, s) {
+    const c = (1 - Math.PI / 4) * ((2.5 * s) ** 2 - (1.5 * s) ** 2), hw = h - 2 * s, A = 2 * b * s + hw * s - 2 * c, z = (b * b * s + (hw * s * s) / 2 - c * s) / A, y = h / 2 - s;
+    const Iy = (2 * s * b ** 3 + hw * s ** 3) / 3 - A * z * z;
+    return { ...props(`${h}×${b}×${s}`, "гнутый швеллер", "c", h, b, s, A, (b * h ** 3 - (b - s) * hw ** 3) / 12 - 2 * c * y * y, Iy, 2 * h + 4 * b - 2 * s), Wy: Iy / (b - z) / 1e9 };
+  }
+  const BC = [[100, 50, [3, 4]], [120, 50, [3]], [120, 60, [4, 5]], [140, 60, [5, 6]], [160, 50, [4]], [160, 60, [4, 5]], [160, 80, [4, 5]], [180, 80, [5]], [200, 80, [4, 5, 6]], [200, 100, [6]], [250, 125, [6]]].flatMap(([h, b, l]) => l.map((s) => bent(h, b, s)));
   const light = (list) => [...list].sort((a, b) => a.kg - b.kg);
   const ANCHOR = [[16, 1.57], [20, 2.45], [24, 3.53], [30, 5.61], [36, 8.17], [42, 11.2]]; // диаметр, мм; площадь нетто, см²
   const RBA = 185e3; // растяжение фундаментных болтов из Ст3, кПа
@@ -143,7 +150,7 @@
 
   /* ---------- каркас ----------
      p: L, W, H, roof "2"|"1"|"0", slope доля, step, fw, purlin, over, att, mid, snow, wind, terrain, roofLoad, wall "none"|"h"|"v", rigel, wallLoad,
-        steel, colType "auto"|"i"|"t", purlinType "c"|"t", bolted, depth, details %, gates [{w,h,n}], small [{t,w,h,n}], rails, fnd {d, depth} | null */
+        steel, colType "auto"|"i"|"t", purlinType "c"|"b"|"t", bolted, depth, details %, gates [{w,h,n}], small [{t,w,h,n}], rails, fnd {d, depth} | null */
   function frame(p) {
     const Ry = STEEL[p.steel], flags = [], k = p.roof === "0" ? 0 : p.slope, two = p.roof === "2" && !p.mid;
     const nb = Math.max(1, Math.round(p.L / p.step)), B = p.L / nb, nf = nb + 1, Q = loads(p);
@@ -155,7 +162,7 @@
     const sh = trussShape(span, k, two, p.purlin, p.depth), dp = sh.d;
     const qp = ((Q.roof + 0.12 * 1.05) + Q.snow) * dp, qpn = (Q.roofN + 0.12 + Q.snowN) * dp, sinA = Math.sin(Math.atan(k));
     const ties = B > 4 && k > 0.03 ? 2 : 1;
-    const prl = beam(light(p.purlinType === "t" ? [...RT, ...SQ].filter((s) => s.t >= 3 && s.h >= 80) : CH), B, qp * cosA, qpn * cosA, Ry, { qy: qp * sinA, ties }) || fail("Прогоны", `пролёт ${B.toFixed(1)} м при такой нагрузке слишком большой: уменьшите шаг рам или шаг прогонов`);
+    const prl = beam(light(p.purlinType === "t" ? [...RT, ...SQ].filter((s) => s.t >= 3 && s.h >= 80) : p.purlinType === "b" ? BC : CH), B, qp * cosA, qpn * cosA, Ry, { qy: qp * sinA, ties }) || fail("Прогоны", `пролёт ${B.toFixed(1)} м при такой нагрузке слишком большой: уменьшите шаг рам или шаг прогонов`);
     const nTruss = p.mid ? 2 : 1, rows = (sh.n + 1) * nTruss - (p.mid && p.roof !== "2" ? 1 : 0) + (two ? 1 : 0);
     if (prl) put("purlin", "Прогоны кровли", prl, rows * nb, rows * (p.L + 2 * p.over), { one: B });
     if (prl && ties > 1) put("tie", "Тяжи прогонов", { ...tube(20, 20, 2), name: "Ø16", full: "круг Ø16", type: "круг", kg: 1.58, U: 0.05 }, nb * nTruss * sh.n, nb * p.W / cosA);
@@ -241,5 +248,5 @@
     if (tr) { const clear = p.H - sh.h0; if (clear < 2.2) flags.push({ lvl: "warn", where: "Высота", t: `до низа фермы остаётся ${clear.toFixed(2).replace(".", ",")} м` }); for (const g of p.gates) if (g.h > p.H - 0.3) flags.push({ lvl: "warn", where: "Ворота", t: "ворота почти на всю высоту стены, места для верхнего подвеса нет" }); }
     return { parts, bases, anchors: Object.values(anchors), det, plate, bolts, kg, main, paint, prof: [...prof.values()].sort((a, b) => b.kg - a.kg), fnd, flags, truss: tr, shape: sh, purlin: prl, rows, nb, nf, B, rise, xs, k, Q, two, weldM: p.bolted || !prl ? 0 : rows * nf * 0.2, clear: p.H - sh.h0, area: p.L * p.W, perM2: kg / (p.L * p.W), colMax };
   }
-  return { frame, truss, trussShape, solve, phi, loads, tube, SQ, RT, IB, CH, SNOW, WIND, TERRAIN, STEEL };
+  return { frame, truss, trussShape, solve, phi, loads, tube, SQ, RT, IB, CH, BC, SNOW, WIND, TERRAIN, STEEL };
 });
