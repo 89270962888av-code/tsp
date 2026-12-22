@@ -65,13 +65,13 @@
       if (st.kind === "metal") { const att = st.m.att, one = st.b.roof === "1" || att; return `<h2>Размеры каркаса</h2><p class="lead">Длина и ширина по осям колонн. Высота от пола до верха крайней колонны.</p>
         <div class="f">${field("b.L", "Длина", "м")}${field("b.W", "Ширина", "м")}${field("b.H", "Высота колонн", "м", R ? `до низа фермы ${ru(R.F.clear)} м` : "")}</div>
         <h3>Крыша</h3>${att ? "" : chips("b.roof", [["2", "Двускатная"], ["1", "Односкатная"], ["0", "Плоская"]])}${check("m.att", "Односкатная пристройка к существующему зданию")}${att ? "" : check("m.mid", "Средний ряд колонн по центру")}
-        ${st.b.roof !== "0" || att ? `<div class="f">${field("b.slope", "Уклон", "%", `подъём ${ru(st.b.W / (one ? 1 : 2) * st.b.slope / 100)} м`)}${field("b.over", "Свес у торцов", "м", "обычно 0,3–0,5 м")}</div>${check("b.slopeUnknown", "Клиент не знает уклон, взять 10 % и указать это в примечаниях")}` : ""}
+        ${st.b.roof !== "0" || att ? `<div class="f">${field("b.slope", "Уклон", "%", `подъём ${ru(st.b.W / (one ? 1 : 2) * st.b.slope / 100)} м`)}${field("b.over", "Выпуск прогонов у торцов", "м", "от оси крайней рамы")}</div>${check("b.slopeUnknown", "Клиент не знает уклон, взять 10 % и указать это в примечаниях")}` : ""}
         <h3>Шаги</h3><div class="f">${field("b.step", "Шаг рам", "м")}${field("b.purlin", "Шаг прогонов", "м")}${field("b.fw", "Шаг стоек на торцах", "м")}</div>${check("b.stepUnknown", "Клиент не знает шаг рам, взять 6 м и указать это в примечаниях")}`; }
       const p = st.kind === "panel";
       return `<h2>Размеры здания</h2><p class="lead">Возьмите из чертежей АР и КМ или спросите у клиента.</p>
         <div class="f">${field("b.L", "Длина", "м")}${field("b.W", "Ширина", "м")}${field("b.H", "Высота стен", "м")}</div>
         <h3>Крыша</h3>${chips("b.roof", [["2", "Двускатная"], ["1", "Односкатная"], ["0", "Плоская"]])}
-        ${st.b.roof !== "0" ? `<div class="f" style="margin-top:16px">${field("b.slope", "Уклон", "%", `подъём ${ru(st.b.W / (st.b.roof === "2" ? 2 : 1) * st.b.slope / 100)} м`)}${field("b.over", "Свес", "м", "обычно 0,3–0,5 м")}</div>${check("b.slopeUnknown", `Клиент не знает уклон, взять ${p ? 10 : 20} % и указать это в примечаниях`)}` : `<p class="hint">Кровельные ${p ? "панели" : "листы"} не считаем, на стены добавим крышку парапета${p ? "" : " вручную"}.</p>`}
+        ${st.b.roof !== "0" ? `<div class="f" style="margin-top:16px">${field("b.slope", "Уклон", "%", `подъём ${ru(st.b.W / (st.b.roof === "2" ? 2 : 1) * st.b.slope / 100)} м`)}${field("b.over", "Свес", "м", p ? "от наружной грани стены, обычно 0,3–0,5 м" : "обычно 0,3–0,5 м")}</div>${check("b.slopeUnknown", p ? "Клиент не знает уклон, взять 10 % и указать это в примечаниях" : "Уклон пока неизвестен, взять 20 % и уточнить до заказа")}` : `<p class="hint">Кровельные ${p ? "панели" : "листы"} не считаем, на стены добавим крышку парапета${p ? "" : " вручную"}.</p>`}
         <h3>Каркас</h3><div class="f">${field("b.step", "Шаг колонн", "м", p ? "длина панели = шаг колонн минус 2 см" : "")}${p ? "" : field("b.purlin", "Шаг прогонов", "м") + field("b.rigel", "Шаг ригелей", "м")}</div>${p ? check("b.stepUnknown", "Клиент не знает шаг, взять 6 м и указать это в примечаниях") : ""}
         ${p ? `<h3>Откуда взяты длина и ширина?</h3>${chips("b.from", [["axis", "По осям, от середины колонн"], ["edge", "По наружному краю колонн"]])}
         <p class="hint">${st.b.from === "axis" ? "На угол добавим половину колонны и толщину панели." : "На угол добавим толщину панели."}</p>
@@ -171,7 +171,7 @@
     const d = rows(); let g = "", body = "";
     for (const r of d.rows) {
       if (r.group !== g) { g = r.group; body += `<tr class="g"><td colspan="3">${esc(g)}</td></tr>`; }
-      const own = r.own != null, note = [r.unit === "шт" || own ? "" : r.meters ? `${ru(r.meters, 1)} п.м.` : "", r.calc ? `расчёт ${ru(r.calc)} шт` : "", r.note].filter(Boolean).join(" · ");
+      const own = r.own != null, note = [r.unit === "шт" || own ? "" : r.meters ? `${ru(r.meters, 1)} п.м.` : r.unfold ? `${ru(r.pcs * 2)} п.м.` : "", r.calc ? `расчёт ${ru(r.calc)} шт` : "", r.note].filter(Boolean).join(" · ");
       body += `<tr><td>${own ? `<input class="ed" data-own="${r.own}" data-k="name" aria-label="Название" value="${esc(r.name)}"><button type="button" class="link" data-del="custom.${r.own}">Убрать</button>` : esc(r.name)}${note ? `<small>${esc(note)}</small>` : ""}${r.lens ? `<small class="lens">${r.lens.map((l) => `<span>${ru(l.L)} × ${l.n}</span>`).join("")}</small>` : ""}</td>
         <td class="n">${r.pcs && r.unit !== "шт" ? `${ru(r.pcs)} шт${r.unfold ? "<small>по 2 м</small>" : ""}` : ""}</td><td class="n">${own ? `<input class="p" style="width:70px" data-own="${r.own}" data-k="qty" inputmode="decimal" aria-label="Количество" value="${ru(r.qty)}">` : ru(r.qty, r.unit === "т" ? 3 : 2)} ${esc(r.unit)}</td></tr>`;
     }
@@ -187,7 +187,7 @@
       <div class="acts">${R.F ? "" : `<button type="button" class="red" data-do="copyLay">Скопировать раскладку</button>`}<button type="button" ${R.F ? `class="red" ` : ""}data-do="copyAll">Скопировать всё</button></div>
       ${layoutBlock()}`;
   }
-  const volNotes = () => [...R.notes.filter((n) => n !== Rules.PRELIM), ...(R.items.some((x) => x.unfold) ? ["Площадь доборных посчитана по типовым развёрткам, уточните её по чертежам."] : []), "Объёмы предварительные, перед заказом сверьте их с проектом."];
+  const volNotes = () => [...R.flags.map((f) => `Проверить: ${f.where.toLowerCase()}, ${f.t}.`), ...R.notes.filter((n) => n !== Rules.PRELIM), ...(R.items.some((x) => x.unfold) ? ["Площадь доборных посчитана по типовым развёрткам, уточните её по чертежам."] : []), "Объёмы предварительные, перед заказом сверьте их с проектом."];
   const PAGE = ["kind", "size", "open", "mat", "ext", "kp"];
   const USES = {
     cold: { core: "ППС", t: 80, rt: 100, why: "Холодный склад: ППС 80 на стены и 100 на кровлю, если это разрешает проект. Если пожарные требования строгие, берите минвату." },
@@ -288,6 +288,13 @@
   function go(i) { st.step = Math.max(0, Math.min(5, i)); render(); scrollTo(0, 0); const cur = $("#steps [aria-current]"); $("#steps").scrollLeft = cur.offsetLeft - 16; $("#main h2")?.setAttribute("tabindex", "-1"); $("#main h2")?.focus({ preventScroll: true }); }
   function toast(t) { const e = $("#toast"); e.textContent = t; e.hidden = false; clearTimeout(e.t); e.t = setTimeout(() => (e.hidden = true), 4000); }
 
+  /* У профлиста уклон от 20 %, у панелей и каркаса обычно 10 %: для каждого расчёта помним свой уклон */
+  function slopeFor(from, to) {
+    if (from === to) return;
+    st.slopes ||= {}; st.slopes[from] = [st.b.slope, st.b.slopeUnknown];
+    [st.b.slope, st.b.slopeUnknown] = st.slopes[to] || [to === "sheet" ? Math.max(20, st.b.slope) : from === "sheet" ? st.slopes.panel?.[0] ?? 10 : st.b.slope, false];
+  }
+
   /* ---------- события ---------- */
   const ints = /^(f\.(gates|wickets|corners)|ops\.\d+\.n|h\.chimneys\.\d+\.n)$/;
   document.addEventListener("input", (e) => {
@@ -312,13 +319,13 @@
     const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
     if (d.set) {
       const old = get(d.set), num0 = typeof old === "number"; set(d.set, typeof old === "boolean" ? d.v === "true" : d.set === "m.wind" ? d.v : num0 ? +d.v : d.v);
-      if (d.set === "kind" && d.v !== old) { if (old === "metal") st.step = 0; if (d.v === "sheet" && st.b.slope < 20) { st.b.slope = 20; } if (d.v === "panel" && st.b.slope === 20) st.b.slope = 10; if (d.v === "house" || d.v === "fence") st.sh.color = d.v === "fence" ? "8017" : st.sh.color; }
+      if (d.set === "kind" && d.v !== old) { if (old === "metal") st.step = 0; slopeFor(old, d.v); if (d.v === "house" || d.v === "fence") st.sh.color = d.v === "fence" ? "8017" : st.sh.color; }
       if (d.set === "pan.use") { const u = USES[d.v]; Object.assign(st.pan, { core: u.core, t: u.t, rt: u.rt }); }
       if (d.set === "pan.t") st.pan.rt = Rules.thicker(st.pan.t);
       if (d.set === "sh.roofMark" && Rules.SHEETS[d.v].high && st.sh.rmetal < 0.7) st.sh.rmetal = 0.7;
       if (d.set === "h.mark" && d.v === "Монкатта") st.h.step = 350;
       render(true);
-    } else if (d.tab) { const k = d.tab === "metal" ? "metal" : st.cover || "panel"; if (k !== st.kind) { if (k === "metal" && st.b.slope === 20) st.b.slope = 10; st.kind = k; go(0); } }
+    } else if (d.tab) { const k = d.tab === "metal" ? "metal" : st.cover || "panel"; if (k !== st.kind) { slopeFor(st.kind, k); st.kind = k; history.replaceState(null, "", k === "metal" ? "#metal" : location.pathname + location.search); go(0); } }
     else if (d.step) go(+d.step);
     else if (d.del) { const k = d.del.split("."), i = k.pop(); get(k.join(".")).splice(i, 1); render(true); }
     else if (d.add) {
@@ -392,7 +399,7 @@
   }
   $("#dlg").addEventListener("change", (e) => { if (e.target.id === "money") { money = e.target.checked; store.set(K.money, money); render(true); return; } const k = e.target.dataset.norm; if (!k) return; norms[k] = Math.max(0, num(e.target.value)); store.set(K.norms, norms); render(true); });
   $("#mPrice").onclick = priceDlg; $("#mNorms").onclick = normsDlg;
-  $("#mNew").onclick = () => { const old = st; st = clone(START); go(0); toast("Начат новый расчёт. Прежний можно вернуть кнопкой «Назад» в течение минуты."); undo = old; $("#back").disabled = false; setTimeout(() => (undo = null), 60000); };
+  $("#mNew").onclick = () => { const old = st; st = clone(START); if (old.kind === "metal") st.kind = "metal"; st.cover = old.cover || st.cover; go(0); toast("Начат новый расчёт. Прежний можно вернуть кнопкой «Назад» в течение минуты."); undo = old; $("#back").disabled = false; setTimeout(() => (undo = null), 60000); };
   let undo = null; const back = $("#back").onclick; $("#back").onclick = () => { if (undo && st.step === 0) { st = undo; undo = null; go(st.step); toast("Прежний расчёт вернулся."); } else back(); };
   $("#mSave").onclick = (e) => busy(e.currentTarget, () => Export.save(fileName("Расчёт", "json"), new Blob([JSON.stringify({ format: "skif-calc", calc: { ...st, prices: Object.fromEntries((R ? R.items : []).map((x) => [x.key, priceOf(x)]).filter((x) => x[1])) } }, null, 1)], { type: "application/json" })));
   $("#mOpen").onclick = () => $("#fileCalc").click();

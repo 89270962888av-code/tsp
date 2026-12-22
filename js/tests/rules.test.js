@@ -11,11 +11,11 @@ test("склад 30×12×6: площадь, кровля, доборка, кре
   const r = R.calc(store());
   eq(r.width, 1000);
   near(r.check.net, 495.2); eq(r.check.pcs, 86); eq(r.check.area, 516);
-  const k = get(r, "Кровельная"); eq(k.pcs, 62); near(k.qty, 396.8); eq(k.lens[0].L, 6400);
+  const k = get(r, "Кровельная"); eq(k.pcs, 62); near(k.qty, 409.2); eq(k.lens[0].L, 6600);
   const d = r.items.filter((x) => x.pcs && x.group === "Доборные элементы");
-  near(d.reduce((s, x) => s + x.len, 0), 263.9, 0.1); eq(d.reduce((s, x) => s + x.pcs, 0), 148);
-  eq(get(r, "Саморез для кровельных").calc, 1310);
-  near(get(r, "Саморез для доборных").calc, 1452, 1); eq(get(r, "Саморез для доборных").qty, 1500);
+  near(d.reduce((s, x) => s + x.len, 0), 265.9, 0.1); eq(d.reduce((s, x) => s + x.pcs, 0), 151);
+  eq(get(r, "Саморез для кровельных").calc, 1351);
+  near(get(r, "Саморез для доборных").calc, 1463, 1); eq(get(r, "Саморез для доборных").qty, 1500);
   eq(get(r, "Герметик").qty, 6);
   eq(r.flags.filter((f) => f.lvl === "err").length, 0, JSON.stringify(r.flags));
 });
@@ -75,7 +75,7 @@ test("прежнее ядро по умолчанию считает зазор 
 test("монтаж отдельными строками и только по отметке", () => {
   ok(!R.calc(store()).items.some((x) => x.group === "Работы"));
   const m = { ...ext, mount: true };
-  let r = R.calc({ ...store(), ext: m }); near(get(r, "Монтаж стеновых").qty, 515.88); near(get(r, "Монтаж кровельных").qty, 396.8); near(get(r, "Монтаж доборных").qty, 263.9, 0.1);
+  let r = R.calc({ ...store(), ext: m }); near(get(r, "Монтаж стеновых").qty, 515.88); near(get(r, "Монтаж кровельных").qty, 409.2); near(get(r, "Монтаж доборных").qty, 265.9, 0.1);
   r = R.calc({ ...fence(), ext: m }); eq(get(r, "Монтаж забора").qty, 115);
   r = R.calc({ ...house(), ext: m }); near(get(r, "Монтаж кровли").qty, 150.1); eq(get(r, "Монтаж водостока").qty, 26);
   for (const k of R.WORKS) ok(k.length === 2);
@@ -86,7 +86,7 @@ test("ГОСТ 32603-2021 только у панелей с минватой", (
 test("текст раскладки для Битрикс24", () => {
   const r = R.calc(store({ b: {} })), t = R.layoutText(r.items), w = r.items[0];
   ok(t.startsWith("ТСП 1000, 100 мм, МВ | снаружи RAL 7004 0,5 мм, внутри RAL 9003 0,5 мм\n"), t.slice(0, 90));
-  ok(t.includes("К 1000, 120 мм, МВ | ") && t.includes("6400 × 62"));
+  ok(t.includes("К 1000, 120 мм, МВ | ") && t.includes("6600 × 62"));
   const n = t.split("\n\n")[0].split("\n").slice(1, -1).map((x) => x.split(" × ").map(Number));
   near(n.reduce((s, [L, k]) => s + L * k, 0) / 1000, w.qty); eq(n.reduce((s, x) => s + x[1], 0), w.pcs);
   const all = R.volumeText({ title: "Склад", facts: [], rows: r.items, notes: ["Проверка"], terms: "" });
@@ -135,4 +135,13 @@ test("каркас: гнутые прогоны подбираются и лег
   const S = require("../steel.js"), b = S.BC.find((s) => s.name === "140×60×5"); near(b.kg, 9.5, 0.1);
   const kg = (t) => { const r = R.calc(metal({}, { purlinType: t })), x = r.F.parts.find((p) => p.id === "purlin"); ok(x); return x.kg; };
   ok(kg("b") < kg("c"));
+});
+test("вылет кровли из панелей от наружной грани стены", () => {
+  const L = (b) => R.calc({ ...store({ b }), ops: [] }).core.roof.S;
+  eq(L({}), 6600); eq(L({ from: "edge" }), 6500);
+  near(R.building({ L: 25, W: 14.8, H: 5, roof: "1", slope: 14.05, over: 0.3 }, 0.2).slope, 15.95, 0.02);
+});
+test("граница уклона: 14 % со стыком и 8,5 % без стыка проходят, меньше нельзя", () => {
+  const f = (b) => R.calc({ ...store({ b }), ops: [] }).flags.filter((x) => x.where === "Кровля").length;
+  eq(f({ roof: "1", W: 15, slope: 14 }), 0); eq(f({ roof: "1", W: 15, slope: 13 }), 1); eq(f({ slope: 8.5 }), 0); eq(f({ slope: 7 }), 1);
 });

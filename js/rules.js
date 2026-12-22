@@ -77,13 +77,14 @@
   const doborLen = (items) => sum(items.filter((x) => x.group === "Доборные элементы"), (x) => x.len || 0);
 
   /* ---------- здание: общие размеры ---------- */
-  function building(b) {
+  // out: от линии, по которой дан размер, до наружной грани стены, м. Вылет кровли считаем от этой грани
+  function building(b, out = 0) {
     const two = b.roof === "2", one = b.roof === "1", k = (b.slope || 0) / 100;
     const run = two ? b.W / 2 : b.W, rise = two || one ? run * k : 0;
-    const slopeRaw = Math.hypot(run, rise), over = b.over || 0;
+    const slopeRaw = Math.hypot(run, rise), over = b.over || 0, sides = one ? 2 : 1;
     return {
-      two, one, slopes: two ? 2 : one ? 1 : 0, rise, slopeRaw,
-      slope: slopeRaw + over * (one ? 2 : 1), len: b.L + 2 * over, over,
+      two, one, slopes: two ? 2 : one ? 1 : 0, rise, slopeRaw, out,
+      slope: (run + sides * out) * Math.hypot(1, two || one ? k : 0) + over * sides, len: b.L + 2 * (out + over), over,
       deg: (Math.atan(k) * 180) / Math.PI, perim: 2 * (b.L + b.W),
       corners: one ? 4 * b.H + 2 * rise : 4 * b.H,
       wallArea: 2 * (b.L + b.W) * b.H + b.W * rise + (one ? b.L * rise : 0),
@@ -143,8 +144,9 @@
   const thicker = (t) => STEP_UP[Math.min(STEP_UP.length - 1, STEP_UP.indexOf(+t) + 1)];
 
   function panelProject(st, N) {
-    const { b, pan } = st, B = building(b), flags = [];
-    const t = +pan.t, width = pan.width === "auto" ? pickWidth(b.H).best : +pan.width;
+    const { b, pan } = st, flags = [], t = +pan.t;
+    const half = b.from === "edge" ? 0 : (b.col || 0) / 2, B = building(b, (half + t) / 1000);
+    const width = pan.width === "auto" ? pickWidth(b.H).best : +pan.width;
     const P = Core.clone(Core.DEFAULTS);
     Object.assign(P.panel, { thickness: t, width, core: pan.core === "ПИР" ? "PIR" : pan.core, outer: pan.outer, inner: pan.inner, orient: pan.orient, metal: +pan.metal || 0.5, maxL: 12000, gap: N.foam, gapEach: true, partThickness: t, spanWarn: 6500 });
     Object.assign(P.roof, { thickness: +pan.rt, width: 1000, outer: pan.router || pan.outer, inner: pan.inner, overlap: N.roofOverlap, eave: 0, maxL: 12000, minDeg: 2.8 });
@@ -154,7 +156,7 @@
     const L = Math.round(b.L * 1000), W = Math.round(b.W * 1000), H = Math.round(b.H * 1000), rise = Math.round(B.rise * 1000);
     // Угол: от середины колонны + половина колонны + толщина панели, от края колонны + толщина панели.
     // Продольные стены закрывают угол, торцевые упираются в них и толщину не получают.
-    const half = b.from === "edge" ? 0 : (b.col || 0) / 2, offA = half + t, offB = half;
+    const offA = half + t, offB = half;
     const step = Math.round(b.step * 1000), gl = gridOf(L, step), gw = gridOf(W, Math.round((b.fw || b.step) * 1000));
     const mk = (code, title, len, off, grid, h, gable) => ({
       code, title, kind: "ext", base: 0, x0: -off, x1: len + off, height: h, grid, gable, openings: [],
@@ -235,6 +237,7 @@
     }
     if (ext.delivery) items.push(item("Доставка", "Доставка", "Доставка (без разгрузки)", core.totals.trucks, "маш.", { note: `${P.truck.name}, число машин предварительное` }));
     if (ext.mount) items.push(...works([["Монтаж стеновых панелей", wA, "м²"], ["Монтаж кровельных панелей", core.roof ? sum(group("roof"), (o) => o.area) : 0, "м²"], ["Монтаж доборных элементов", doborLen(items), "п.м."]]));
+    if (ext.fix) notes.push("Если самореза нужной длины нет в прайсе, берём следующую большую.");
     if (wallArea + roofArea < 100) flags.push({ lvl: "warn", where: "Объём", t: "заказ меньше 100 м²: возможна доплата за малый объём, уточните у снабжения" });
     if (b.slopeUnknown && B.slopes) notes.push(`Уклон кровли принят ${ru(b.slope)} %.`);
     if (b.stepUnknown) notes.push(`Шаг колонн принят ${ru(b.step)} м, раскладку уточним по проекту КМ.`);
@@ -318,7 +321,8 @@
         if (+sh.rmetal < 0.5) flags.push({ lvl: "warn", where: "Кровля", t: "для кровли нужен металл от 0,5 мм" });
         notes.push("Обрешётка под кровельный профлист: шаг 500 мм.");
       }
-      if (b.slope < 20) flags.push({ lvl: "err", where: "Кровля", t: "уклон меньше 20 % (12°): для профлиста нужна дополнительная гидроизоляция, решение согласуйте с проектировщиком" });
+      if (b.slope >= 20 && b.slope < 21.2) flags.push({ lvl: "warn", where: "Кровля", t: "уклон на границе допустимого (20 % это 11,3°): стыки листов герметизируют" });
+      if (b.slope < 20) flags.push({ lvl: "err", where: "Кровля", t: "уклон меньше 20 % (около 12°): для профлиста нужна дополнительная гидроизоляция, решение согласуйте с проектировщиком" });
       if (roof.rows > 1) flags.push({ lvl: "warn", where: "Кровля", t: `скат длиннее 12 м: рядов ${roof.rows}, нахлёст ${N.sheetOverlap} мм` });
       if (ext.fix && B.two) fix.push(item("Крепёж и уплотнение", "Уплотнитель под конёк", "Уплотнитель под конёк", up(B.len * 2), "п.м.", { note: `под профиль ${sh.roofMark}` }));
     }
@@ -337,7 +341,7 @@
     }
     const trucks = delivery(kg, N);
     if (ext.delivery) items.push(item("Доставка", "Доставка", "Доставка (без разгрузки)", trucks, "маш.", { note: "число машин предварительное, по массе листа" }));
-    if (b.slopeUnknown && sh.roofOn && B.slopes) notes.push(`Уклон кровли принят ${ru(b.slope)} %.`);
+    if (b.slopeUnknown && sh.roofOn && B.slopes) notes.push(`Уклон кровли принят ${ru(b.slope)} %, его нужно уточнить до заказа.`);
     const net = r2(B.wallArea - bigArea(st.ops));
     if (ext.mount) items.push(...works([["Монтаж профлиста на кровлю", roof ? B.len * B.slope * B.slopes : 0, "м²"], ["Монтаж профлиста на стены", walls ? net : 0, "м²"], ["Монтаж доборных элементов", doborLen(items), "п.м."]]));
     return { kind: "sheet", items, flags, notes, B, roof, walls, kg, trucks, net, key: [...items.filter((x) => x.group === "Профлист").map((x) => [x.name.split(", ")[1].replace(/^./, (c) => c.toUpperCase()), `${ru(x.qty, 1)} м²`, `${x.pcs} шт`]), ["Масса листа", `${ru(kg / 1000, 1)} т`, `машин: ${trucks}`]] };
