@@ -198,13 +198,13 @@
     const wallL = lens(wl);
     if (wExtra) addLen(wallL, wallL[0].L, wExtra);
     const wallArea = r2(sum(wallL, (x) => x.L * x.n) * width / 1e6);
-    items.push(item("Панели", `Стена ${pan.core} ${pan.t} мм (${width})`, `Стеновая панель ТСП ${width}, ${pan.t} мм, ${CORE[pan.core]}`, wallArea, "м²", { pcs: wn + wExtra, lens: wallL, note: skin }));
+    items.push(item("Панели", `Стена ${pan.core} ${pan.t} мм (${width})`, `Стеновая панель ТСП ${width}, ${pan.t} мм, ${CORE[pan.core]}`, wallArea, "м²", { pcs: wn + wExtra, lens: wallL, note: skin, deal: `ТСП ${width}, ${pan.t} мм, ${pan.core} | ${skin}` }));
     let roofArea = 0, roofPcs = 0;
     if (core.roof) {
       const rl = group("roof"), n = sum(rl, (o) => o.n), extra = pct(n, N.roofReserve) - n, ll = lens(rl);
       if (extra) addLen(ll, ll[0].L, extra);
       roofPcs = n + extra; roofArea = r2(sum(ll, (x) => x.L * x.n) / 1000);
-      items.push(item("Панели", `Кровля ${pan.core} ${pan.rt} мм`, `Кровельная панель К 1000, ${pan.rt} мм, ${CORE[pan.core]}`, roofArea, "м²", { pcs: roofPcs, lens: ll, note: `снаружи ${ral(P.roof.outer)} ${metal} мм, внутри ${ral(pan.inner)} ${metal} мм` }));
+      items.push(item("Панели", `Кровля ${pan.core} ${pan.rt} мм`, `Кровельная панель К 1000, ${pan.rt} мм, ${CORE[pan.core]}`, roofArea, "м²", { pcs: roofPcs, lens: ll, note: `снаружи ${ral(P.roof.outer)} ${metal} мм, внутри ${ral(pan.inner)} ${metal} мм`, deal: `К 1000, ${pan.rt} мм, ${pan.core} | снаружи ${ral(P.roof.outer)} ${metal} мм, внутри ${ral(pan.inner)} ${metal} мм` }));
     }
 
     // проверка по площади из памятки
@@ -295,6 +295,7 @@
     const color = ral(st.sh.color);
     return item("Профлист", `Профлист ${mark} ${ru(+st.sh[role === "roof" ? "rmetal" : "metal"])} мм ${/^\d/.test(st.sh.color) ? "RAL" : "ОЦ"}`, `Профлист ${mark}, ${role === "roof" ? "кровля" : role === "wall" ? "стены" : "забор"}`, r2(m * S.full), "м²", {
       pcs: all.length, base: lens.length, meters: m, lens: count(all).map((x) => ({ L: Math.round(x.L * 1000), n: x.n })), note: `${ru(+st.sh[role === "roof" ? "rmetal" : "metal"])} мм, ${color}`,
+      deal: `Профлист ${mark}, ${ru(+st.sh[role === "roof" ? "rmetal" : "metal"])} мм, ${color}`,
     });
   }
   function calcSheet(st, N) {
@@ -411,7 +412,7 @@
     const lens = places.flatMap(split), extraPlaces = pct(places.length, N.tileReserve) - places.length;
     const extra = Array(extraPlaces).fill(Math.max(...places)).flatMap(split);
     const all = [...lens, ...extra], m = r2(sum(all));
-    items.push(item("Кровельный лист", `${T.sheet ? "Профлист МП-20 (С-20)" : "Металлочерепица " + h.mark} ${ru(+h.metal)} мм ${/^\d/.test(h.color) ? "RAL" : "ОЦ"}`, T.sheet ? "Профлист МП-20, исполнение R" : `Металлочерепица ${h.mark}, шаг ${h.step} мм`, r2(m * T.full), "м²", { pcs: all.length, base: lens.length, meters: m, lens: count(all).map((x) => ({ L: Math.round(x.L * 1000), n: x.n })), note: `${ru(+h.metal)} мм, ${ral(h.color)}` }));
+    items.push(item("Кровельный лист", `${T.sheet ? "Профлист МП-20 (С-20)" : "Металлочерепица " + h.mark} ${ru(+h.metal)} мм ${/^\d/.test(h.color) ? "RAL" : "ОЦ"}`, T.sheet ? "Профлист МП-20, исполнение R" : `Металлочерепица ${h.mark}, шаг ${h.step} мм`, r2(m * T.full), "м²", { pcs: all.length, base: lens.length, meters: m, lens: count(all).map((x) => ({ L: Math.round(x.L * 1000), n: x.n })), note: `${ru(+h.metal)} мм, ${ral(h.color)}`, deal: `${T.sheet ? "Профлист МП-20 (С-20)" : `Металлочерепица ${h.mark}, шаг ${h.step} мм`}, ${ru(+h.metal)} мм, ${ral(h.color)}` }));
 
     const eaveSum = sum(eaves), tor = ends * S, chP = sum(h.chimneys || [], (c) => c.n * ((2 * (c.a + c.b)) / 100 + 0.6)) + (h.wallJoint ? h.wallJoint : 0);
     if (ext.dobor) {
@@ -456,6 +457,21 @@
     return { kind: "house", items, flags, notes, L, width, half, s0, S, k, area: r2(area), slopes, places, lens, extra, ridge, hipLen, eaves, snowRows, gutter: g, kg, trucks, key: [["Кровля", `${ru(items[0].qty, 1)} м²`, `${all.length} листов`], ["Площадь крыши", `${ru(area, 1)} м²`, `скат ${ru(s0)} м`], ["Лист", `${ru(S)} м`, "самый длинный"]] };
   }
 
+  /* Текст для сделки в Битрикс24: раскладка «длина × шт» в мм и остальные позиции количеством */
+  function amount(x) {
+    return [x.pcs && x.unit !== "шт" ? `${ru(x.pcs)} шт${x.unfold ? " по 2 м" : ""}` : "", `${ru(x.qty)} ${x.unit}`].filter(Boolean).join(", ");
+  }
+  function layoutText(rows) {
+    return rows.filter((x) => x.deal).map((x) => [x.deal, ...x.lens.map((l) => `${l.L} × ${l.n}`), `Итого: ${amount(x)}`].join("\n")).join("\n\n");
+  }
+  function volumeText(d) {
+    const rest = d.rows.filter((x) => !x.deal), out = [[d.title, ...d.facts].join("\n"), layoutText(d.rows)];
+    for (const g of new Set(rest.map((x) => x.group))) out.push([`${g}:`, ...rest.filter((x) => x.group === g).map((x) => `${x.name}: ${amount(x)}`)].join("\n"));
+    const notes = [...d.notes, ...(d.terms || "").split("\n").filter((x) => x.trim())];
+    if (notes.length) out.push(["Примечания:", ...notes].join("\n"));
+    return out.filter(Boolean).join("\n\n");
+  }
+
   function calc(st, norms) {
     const N = { ...NORMS, ...norms };
     const r = { panel: calcPanel, sheet: calcSheet, fence: calcFence, house: calcHouse }[st.kind](st, N);
@@ -463,5 +479,5 @@
     r.items.forEach((x, i) => { x.id = `${x.group}|${x.name}`; x.i = i; });
     return r;
   }
-  return { NORMS, SHEETS, TILES, calc, building, pickWidth, thicker, WORKS: [["Монтаж стеновых панелей", "м²"], ["Монтаж кровельных панелей", "м²"], ["Монтаж профлиста на кровлю", "м²"], ["Монтаж профлиста на стены", "м²"], ["Монтаж кровли дома", "м²"], ["Монтаж забора", "п.м."], ["Монтаж доборных элементов", "п.м."], ["Монтаж водостока по карнизу", "п.м."]], panelProject, hipLay, gutters, fenceMark, ral, ru, up, r2 };
+  return { NORMS, SHEETS, TILES, PRELIM, amount, layoutText, volumeText, calc, building, pickWidth, thicker, WORKS: [["Монтаж стеновых панелей", "м²"], ["Монтаж кровельных панелей", "м²"], ["Монтаж профлиста на кровлю", "м²"], ["Монтаж профлиста на стены", "м²"], ["Монтаж кровли дома", "м²"], ["Монтаж забора", "п.м."], ["Монтаж доборных элементов", "п.м."], ["Монтаж водостока по карнизу", "п.м."]], panelProject, hipLay, gutters, fenceMark, ral, ru, up, r2 };
 });
