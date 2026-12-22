@@ -20,11 +20,16 @@
   async function kpPdf(d, file) {
     await needPdf();
     const logo = await dataUrl("img/logo.png").catch(() => null), RED = "#821308", MUTE = "#5f5a59";
-    const body = [["Наименование", "Кол-во", "Ед.", "Цена, ₽", "Сумма, ₽"].map((t, i) => ({ text: t, color: "#ffffff", fillColor: RED, bold: true, alignment: i ? "right" : "left" }))];
+    const body = [["Наименование", "Кол-во", "Ед.", "Цена с НДС, ₽", "Сумма, ₽"].map((t, i) => ({ text: t, color: "#ffffff", fillColor: RED, bold: true, alignment: i ? "right" : "left" }))];
     let g = "";
     for (const r of d.rows) {
       if (r.group !== g) { g = r.group; body.push([{ text: g, colSpan: 5, bold: true, color: RED, fillColor: "#f8efed" }, "", "", "", ""]); }
       body.push([{ stack: [{ text: r.name }, ...[r.sub, lensText(r.lens)].filter(Boolean).map((t) => ({ text: t, fontSize: 7.5, color: MUTE }))] }, { text: money(r.qty), alignment: "right" }, { text: r.unit, alignment: "right" }, { text: r.price ? money(r.price) : "по запросу", alignment: "right", color: r.price ? "#1a1a1a" : MUTE }, { text: r.price ? money(r.sum) : "", alignment: "right" }]);
+    }
+    const split = [];
+    if (d.total && d.parts.length > 1) {
+      for (const p of d.parts) split.push([p.name, { text: p.sum ? `${money(p.sum)} ₽${p.missing ? " + по запросу" : ""}` : "по запросу", alignment: "right" }]);
+      if (d.off) split.push([`Скидка на материалы ${money(d.disc)} %`, { text: `−${money(d.off)} ₽`, alignment: "right" }]);
     }
     const doc = {
       info: { title: `КП СКИФ: ${d.title}`, author: "ГК «СКИФ»" }, pageSize: "A4", pageMargins: [40, 36, 40, 48],
@@ -34,8 +39,12 @@
         { columns: [logo ? { image: logo, width: 92 } : { text: "СКИФ", bold: true, fontSize: 24, color: RED }, { stack: [{ text: "Коммерческое предложение", fontSize: 19, bold: true, color: RED }, { text: `предварительное, от ${d.date}`, color: MUTE, fontSize: 10.5 }], alignment: "right" }] },
         { canvas: [{ type: "line", x1: 0, y1: 0, x2: 515, y2: 0, lineWidth: 2, lineColor: RED }], margin: [0, 10, 0, 10] },
         { columns: [{ width: "*", stack: [{ text: d.title, bold: true, fontSize: 13, margin: [0, 0, 0, 4] }, d.client ? { text: `Для: ${d.client}`, margin: [0, 0, 0, 4] } : "", { ul: d.facts, markerColor: RED }] }, { width: 190, svg: d.scheme, fit: [190, 118] }], columnGap: 14, margin: [0, 0, 0, 4] },
-        { table: { headerRows: 1, dontBreakRows: true, widths: ["*", 48, 34, 58, 72], body }, layout: { hLineColor: () => "#e0d9d7", hLineWidth: () => 0.6, vLineWidth: () => 0, paddingTop: () => 2.4, paddingBottom: () => 2.2 } },
-        { table: { widths: ["*", "auto"], body: [[{ text: d.missing && d.total ? "Предварительный итог без позиций «по запросу»" : "Предварительный итог", color: "#ffffff", margin: [4, 5, 0, 3] }, { text: d.total ? `${money(d.total)} ₽` : "по запросу", color: "#ffffff", bold: true, fontSize: 15, alignment: "right", margin: [0, 2, 4, 2] }]] }, layout: { fillColor: () => RED, hLineWidth: () => 0, vLineWidth: () => 0 }, margin: [0, 8, 0, 10], unbreakable: true },
+        { table: { headerRows: 1, dontBreakRows: true, widths: ["*", 48, 34, 70, 72], body }, layout: { hLineColor: () => "#e0d9d7", hLineWidth: () => 0.6, vLineWidth: () => 0, paddingTop: () => 2.4, paddingBottom: () => 2.2 } },
+        { unbreakable: true, stack: [
+          split.length ? { text: "Итого по разделам", bold: true, color: RED, margin: [0, 10, 0, 2] } : "",
+          split.length ? { table: { widths: ["*", "auto"], body: split }, layout: { hLineColor: () => "#e0d9d7", hLineWidth: () => 0.6, vLineWidth: () => 0, paddingTop: () => 2, paddingBottom: () => 1.6 } } : "",
+          { table: { widths: ["*", "auto"], body: [[{ text: d.missing && d.total ? "Предварительный итог с НДС, без позиций «по запросу»" : d.total ? "Предварительный итог с НДС" : "Предварительный итог", color: "#ffffff", margin: [4, 5, 0, 3] }, { text: d.total ? `${money(d.total)} ₽` : "по запросу", color: "#ffffff", bold: true, fontSize: 15, alignment: "right", margin: [0, 2, 4, 2] }]] }, layout: { fillColor: () => RED, hLineWidth: () => 0, vLineWidth: () => 0 }, margin: [0, 8, 0, 10] },
+        ] },
         { stack: [{ text: "Условия и допущения", bold: true, color: RED, margin: [0, 0, 0, 3] }, { ul: [...d.notes, ...(d.terms ? d.terms.split("\n").filter((x) => x.trim()) : [])], markerColor: RED }], unbreakable: true },
         d.manager || d.phone ? { text: [{ text: "Ваш менеджер: ", color: MUTE }, { text: [d.manager, d.phone].filter(Boolean).join(", "), bold: true }], margin: [0, 10, 0, 0] } : "",
         ...(d.walls && d.walls.length ? [{ text: "Раскладка стеновых панелей", bold: true, fontSize: 14, color: RED, pageBreak: "before", margin: [0, 0, 0, 4] }, { text: "Числа на панелях: длина, мм. Раскладку перед заказом сверяем с проектом.", color: MUTE, margin: [0, 0, 0, 8] }, ...d.walls.map((w) => ({ stack: [{ text: w.title, bold: true, margin: [0, 0, 0, 3] }, { svg: w.svg, fit: [515, 158] }], unbreakable: true, margin: [0, 0, 0, 10] }))] : []),
@@ -53,15 +62,16 @@
   }
   function specBook(d, r, file) {
     const n = (x) => Math.round(x * 100) / 100;
-    const S = [["Спецификация", [["Объект", d.title], ["Клиент", d.client || ""], ["Дата", d.date], [], ["Раздел", "Наименование", "Характеристики", "Шт", "П.м.", "Кол-во", "Ед.", "Цена, ₽", "Сумма, ₽"], ...d.rows.map((x) => [x.group, x.name, x.note || "", x.pcs ?? "", x.len ?? x.meters ?? "", x.qty, x.unit, x.price || "", x.price ? n(x.sum) : ""]), [], ["", "", "", "", "", "", "", "Итого", n(d.total)], [], ...d.notes.map((t) => [t])], [24, 48, 48, 8, 9, 10, 7, 12, 14]]];
+    const S = [["Спецификация", [["Объект", d.title], ["Клиент", d.client || ""], ["Дата", d.date], [], ["Раздел", "Наименование", "Характеристики", "Шт", "П.м.", "Кол-во", "Ед.", "Цена с НДС, ₽", "Сумма, ₽"], ...d.rows.map((x) => [x.group, x.name, x.note || "", x.pcs ?? "", x.len ?? x.meters ?? "", x.qty, x.unit, x.price || "", x.price ? n(x.sum) : ""]), [], ...(d.off ? [["", "", "", "", "", "", "", `Скидка на материалы ${d.disc} %`, -n(d.off)]] : []), ["", "", "", "", "", "", "", "Итого с НДС", n(d.total)], [], ...d.notes.map((t) => [t])], [24, 48, 48, 8, 9, 10, 7, 12, 14]]];
     const L = d.rows.filter((x) => x.lens).flatMap((x) => x.lens.map((l) => [x.name, l.L, l.n, n((l.L * l.n) / 1000)]));
     if (L.length) S.push(["Длины", [["Материал", "Длина, мм", "Шт", "П.м."], ...L], [52, 12, 8, 10]]);
+    const EARLY = "Предварительно: пачки формируют под каждый заказ, число пачек и машин подтверждает снабжение.";
     if (r.core) {
       const c = r.core;
       S.push(["Раскладка", [["Стена", "Марка", "Ряд", "x от оси, мм", "x до, мм", "Низ, мм", "Верх, мм", "Длина, мм", "Вырезы"], ...c.walls.flatMap((w) => w.pieces.map((p) => [w.code, p.mark, p.row + 1, p.x0, p.x1, p.y0, p.y1, p.L, p.cuts.map((q) => `${q.x1 - q.x0}×${q.y1 - q.y0}`).join("; ")]))], [8, 12, 6, 13, 12, 10, 10, 11, 24]]);
       S.push(["Панели", [["Поз.", "Обозначение", "Длина, мм", "Ширина, мм", "Шт", "м²", "кг", "Марки", "Примечание"], ...c.order.map((o) => [o.pos, o.desig, o.L, o.W, o.n, n(o.area), Math.round(o.kg), o.marks.join(", "), o.notes.join("; ")])], [6, 66, 11, 11, 6, 10, 9, 40, 60]]);
-      S.push(["Пачки", [["Пачка", "Тип", "Шт", "Длины, мм", "Высота, мм", "м²", "Масса, кг", "Содержимое", "Машина"], ...c.packs.map((p) => [p.id, p.kind === "fi" ? "доборка и крепёж" : `${p.kind === "roof" ? "кровля" : "стена"} ${p.t}`, p.n || "", p.lengths, p.h, n(p.area || 0), Math.round(p.kg), p.content, p.truck])], [9, 18, 6, 14, 11, 9, 11, 60, 9]]);
-      S.push(["Машины", [["Машина", "Ряд", "Место от кабины", "Ярус", "Пачка", "Длина, мм", "Масса, кг"], ...c.trucks.flatMap((t) => t.lanes.flatMap((lane, i) => lane.flatMap((s, j) => s.items.map((p, q) => [t.no, i + 1, j + 1, q + 1, p.id, p.lengths, Math.round(p.kg)]))))], [9, 6, 16, 7, 9, 14, 11]]);
+      S.push(["Пачки", [[EARLY], ["Пачка", "Тип", "Шт", "Длины, мм", "Высота, мм", "м²", "Масса, кг", "Содержимое", "Машина"], ...c.packs.map((p) => [p.id, p.kind === "fi" ? "доборка и крепёж" : `${p.kind === "roof" ? "кровля" : "стена"} ${p.t}`, p.n || "", p.lengths, p.h, n(p.area || 0), Math.round(p.kg), p.content, p.truck])], [9, 18, 6, 14, 11, 9, 11, 60, 9]]);
+      S.push(["Машины", [[EARLY], ["Машина", "Ряд", "Место от кабины", "Ярус", "Пачка", "Длина, мм", "Масса, кг"], ...c.trucks.flatMap((t) => t.lanes.flatMap((lane, i) => lane.flatMap((s, j) => s.items.map((p, q) => [t.no, i + 1, j + 1, q + 1, p.id, p.lengths, Math.round(p.kg)]))))], [9, 6, 16, 7, 9, 14, 11]]);
     }
     if (r.flags.length) S.push(["Проверить", [["Где", "Что"], ...r.flags.map((f) => [f.where, f.t])], [20, 110]]);
     return book(S, file);

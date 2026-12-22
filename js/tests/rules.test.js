@@ -72,3 +72,14 @@ test("скат 9 м металлочерепицы: 4,7 + 4,45 м", () => {
 test("прежнее ядро по умолчанию считает зазор как раньше", () => {
   eq(Core.DEFAULTS.panel.gapEach, false); eq(Core.DEFAULTS.panel.gap, 10);
 });
+test("монтаж отдельными строками и только по отметке", () => {
+  ok(!R.calc(store()).items.some((x) => x.group === "Работы"));
+  const m = { ...ext, mount: true };
+  let r = R.calc({ ...store(), ext: m }); near(get(r, "Монтаж стеновых").qty, 515.88); near(get(r, "Монтаж кровельных").qty, 396.8); near(get(r, "Монтаж доборных").qty, 263.9, 0.1);
+  r = R.calc({ ...fence(), ext: m }); eq(get(r, "Монтаж забора").qty, 115);
+  r = R.calc({ ...house(), ext: m }); near(get(r, "Монтаж кровли").qty, 150.1); eq(get(r, "Монтаж водостока").qty, 26);
+  for (const k of R.WORKS) ok(k.length === 2);
+});
+test("ГОСТ 32603-2021 только у панелей с минватой", () => {
+  for (const [core, has] of [["МВ", true], ["ПИР", false], ["ППС", false]]) { const s = store(); s.pan = { ...s.pan, core }; ok(R.calc(s).core.order.every((o) => o.desig.includes("ГОСТ 32603") === has), core); }
+});

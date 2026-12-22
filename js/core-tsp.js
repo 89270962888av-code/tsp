@@ -32,10 +32,11 @@ function screwLen(P, kind, t) {
   const k = ks.find((x) => x >= t) ?? ks[ks.length - 1];
   return tab[k];
 }
+// ГОСТ 32603-2021 распространяется только на панели с минватой: для ПИР и ППС документ берут из паспорта завода
 function desig(P, kind, t, W, outer, inner) {
   const lk = kind === "roof" ? "K" : (P.panel.lock === "SECRET FIX" ? "S" : "Z");
   const m = String(P.panel.metal).replace(".", ",");
-  return `${P.panel.maker}-${lk}-${t}-${W}-Н-Н-${P.panel.core}-(ПЭ-01-${outer}-${m}\\ПЭ-01-${inner}-${m})-${P.panel.cls} класс-ГОСТ 32603-2021`;
+  return `${P.panel.maker}-${lk}-${t}-${W}-Н-Н-${P.panel.core}-(ПЭ-01-${outer}-${m}\\ПЭ-01-${inner}-${m})${P.panel.core === "МВ" ? `-${P.panel.cls} класс-ГОСТ 32603-2021` : ""}`;
 }
 
 function subIntervals(a, b, holes) {

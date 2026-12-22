@@ -73,6 +73,10 @@
   };
   const PRELIM = "Цены предварительные. Окончательную цену и срок подтверждает отдел снабжения.";
 
+  // Монтаж: площадь и длину берём без запаса на раскрой, цену за единицу вписывает менеджер
+  const works = (list) => list.filter((x) => x[1] > 0).map(([name, qty, unit]) => item("Работы", name, name, r2(qty), unit));
+  const doborLen = (items) => sum(items.filter((x) => x.group === "Доборные элементы"), (x) => x.len || 0);
+
   /* ---------- здание: общие размеры ---------- */
   function building(b) {
     const two = b.roof === "2", one = b.roof === "1", k = (b.slope || 0) / 100;
@@ -227,7 +231,8 @@
         items.push(item("Крепёж и уплотнение", "Герметик 280 мл", "Герметик, туба 280 мл", up(tape / N.sealTube), "шт", { note: "по линиям конька и карнизов, замки панелей отдельно" }));
       }
     }
-    if (ext.delivery) items.push(item("Доставка", "Доставка", "Доставка (без разгрузки)", core.totals.trucks, "маш.", { note: P.truck.name }));
+    if (ext.delivery) items.push(item("Доставка", "Доставка", "Доставка (без разгрузки)", core.totals.trucks, "маш.", { note: `${P.truck.name}, число машин предварительное` }));
+    if (ext.mount) items.push(...works([["Монтаж стеновых панелей", wA, "м²"], ["Монтаж кровельных панелей", core.roof ? sum(group("roof"), (o) => o.area) : 0, "м²"], ["Монтаж доборных элементов", doborLen(items), "п.м."]]));
     if (wallArea + roofArea < 100) flags.push({ lvl: "warn", where: "Объём", t: "заказ меньше 100 м²: возможна доплата за малый объём, уточните у снабжения" });
     if (b.slopeUnknown && B.slopes) notes.push(`Уклон кровли принят ${ru(b.slope)} %.`);
     if (b.stepUnknown) notes.push(`Шаг колонн принят ${ru(b.step)} м, раскладку уточним по проекту КМ.`);
@@ -235,7 +240,7 @@
     return {
       kind: "panel", items, flags, notes, core, P, project: m.project, B, width, pick: pickWidth(b.H), kg: core.totals.shipKg, trucks: core.totals.trucks,
       check: { net: r2(net), area: check, pcs: checkN, layout: r2(wA), diff },
-      key: [["Стены", `${ru(wallArea, 1)} м²`, `${wn + wExtra} шт`], core.roof && ["Кровля", `${ru(roofArea, 1)} м²`, `${roofPcs} шт`], ["Машин", String(core.totals.trucks), `${ru(core.totals.shipKg / 1000, 1)} т`]].filter(Boolean),
+      key: [["Стены", `${ru(wallArea, 1)} м²`, `${wn + wExtra} шт`], core.roof && ["Кровля", `${ru(roofArea, 1)} м²`, `${roofPcs} шт`], ["Машин примерно", String(core.totals.trucks), `${ru(core.totals.shipKg / 1000, 1)} т`]].filter(Boolean),
     };
   }
   const CORE = { "МВ": "минвата", "ППС": "пенополистирол", "ПИР": "ПИР" };
@@ -328,9 +333,10 @@
       items.push(...fix);
     }
     const trucks = delivery(kg, N);
-    if (ext.delivery) items.push(item("Доставка", "Доставка", "Доставка (без разгрузки)", trucks, "маш.", { note: "число машин по массе листа" }));
+    if (ext.delivery) items.push(item("Доставка", "Доставка", "Доставка (без разгрузки)", trucks, "маш.", { note: "число машин предварительное, по массе листа" }));
     if (b.slopeUnknown && sh.roofOn && B.slopes) notes.push(`Уклон кровли принят ${ru(b.slope)} %.`);
     const net = r2(B.wallArea - bigArea(st.ops));
+    if (ext.mount) items.push(...works([["Монтаж профлиста на кровлю", roof ? B.len * B.slope * B.slopes : 0, "м²"], ["Монтаж профлиста на стены", walls ? net : 0, "м²"], ["Монтаж доборных элементов", doborLen(items), "п.м."]]));
     return { kind: "sheet", items, flags, notes, B, roof, walls, kg, trucks, net, key: [...items.filter((x) => x.group === "Профлист").map((x) => [x.name.split(", ")[1].replace(/^./, (c) => c.toUpperCase()), `${ru(x.qty, 1)} м²`, `${x.pcs} шт`]), ["Масса листа", `${ru(kg / 1000, 1)} т`, `машин: ${trucks}`]] };
   }
 
@@ -358,8 +364,9 @@
     if (ext.fix) items.push(screws("Саморез для профлиста", "5,5×19", it.pcs * (f.h > 2.2 ? 15 : 10), N, 250, `${f.h > 2.2 ? 15 : 10} шт на лист`));
     if (ext.dobor) items.push(...dobor([{ name: "П-планка на верх забора", len: L * 1, unfold: 0.12 }], N));
     const kg = it.meters * kgM(+sh.metal), trucks = delivery(kg, N);
-    if (ext.delivery) items.push(item("Доставка", "Доставка", "Доставка (без разгрузки)", trucks, "маш.", { note: "число машин по массе листа" }));
+    if (ext.delivery) items.push(item("Доставка", "Доставка", "Доставка (без разгрузки)", trucks, "маш.", { note: "число машин предварительное, по массе листа" }));
     if (+sh.metal < 0.45) flags.push({ lvl: "warn", where: "Материал", t: "0,35–0,40 мм подходит для временного забора, для дома берут 0,45–0,50 мм" });
+    if (ext.mount) items.push(...works([["Монтаж забора", L, "п.м."]]));
     if (!sides.length) notes.push("Количество листов посчитано по общей длине. По плану участка с размерами сторон листов может стать больше.");
     if (gatePosts) notes.push("Полотна ворот и калитки в расчёт не входят.");
     return { kind: "fence", items, flags, notes, len: L, mark, rows, posts, line, laps, postL, kg, trucks, key: [["Профлист", `${ru(it.qty, 1)} м²`, `${it.pcs} листов`], ["Столбы", `${posts} шт`, `длина ${ru(postL)} м`], ["Лаги", `${laps} шт`, "по 6 м"]] };
@@ -438,7 +445,8 @@
       add("Воронка", g.funnel); add("Паук", g.funnel); add("Колено 60°", g.knee); add("Соединительная труба 1 м", g.link); add("Труба 3 м", g.pipe); add("Держатель трубы", g.pipeHolder); add("Колено сливное", g.drain);
     }
     const kg = m * kgM(+h.metal), trucks = delivery(kg, N);
-    if (ext.delivery) items.push(item("Доставка", "Доставка", "Доставка (без разгрузки)", trucks, "маш.", {}));
+    if (ext.delivery) items.push(item("Доставка", "Доставка", "Доставка (без разгрузки)", trucks, "маш.", { note: "число машин предварительное, по массе листа" }));
+    if (ext.mount) items.push(...works([["Монтаж кровли дома", area, "м²"], ["Монтаж доборных элементов", doborLen(items), "п.м."], ["Монтаж водостока по карнизу", g ? sum(eaves) : 0, "п.м."]]));
     if (h.deg < 12) flags.push({ lvl: "err", where: "Уклон", t: T.sheet ? "меньше 12°: продольные и поперечные стыки герметизируют, решение согласуйте" : "меньше 12°: металлочерепицу не кладут" });
     if (T.banned) flags.push({ lvl: "warn", where: "Длина листа", t: `у марки ${h.mark} есть запретные длины, сверьте список с таблицей завода` });
     if (S > T.maxL) flags.push({ lvl: "warn", where: "Длина листа", t: `скат ${ru(S)} м длиннее листа ${ru(T.maxL)} м: листы в несколько рядов, нахлёст ${T.sheet ? N.sheetOverlap : N.tileOverlap} мм` });
@@ -455,5 +463,5 @@
     r.items.forEach((x, i) => { x.id = `${x.group}|${x.name}`; x.i = i; });
     return r;
   }
-  return { NORMS, SHEETS, TILES, calc, building, pickWidth, thicker, panelProject, hipLay, gutters, fenceMark, ral, ru, up, r2 };
+  return { NORMS, SHEETS, TILES, calc, building, pickWidth, thicker, WORKS: [["Монтаж стеновых панелей", "м²"], ["Монтаж кровельных панелей", "м²"], ["Монтаж профлиста на кровлю", "м²"], ["Монтаж профлиста на стены", "м²"], ["Монтаж кровли дома", "м²"], ["Монтаж забора", "п.м."], ["Монтаж доборных элементов", "п.м."], ["Монтаж водостока по карнизу", "п.м."]], panelProject, hipLay, gutters, fenceMark, ral, ru, up, r2 };
 });
